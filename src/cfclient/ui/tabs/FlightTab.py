@@ -33,7 +33,7 @@ import logging
 from enum import Enum
 
 from PyQt6 import uic
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal, QTimer
 from PyQt6.QtWidgets import QMessageBox
 
 import cfclient
@@ -216,6 +216,23 @@ class FlightTab(TabToolbox, flight_tab_class):
 
         self._helper.pose_logger.data_received_cb.add_callback(self._pose_data_signal.emit)
 
+        # Choreography UI
+        from PyQt6.QtWidgets import QLabel, QComboBox, QPushButton
+        self.choreoLabel = QLabel("Choreography (pattern in air):")
+        self.choreoCombo = QComboBox()
+        self.choreoCombo.addItems(["Circle (O)", "Figure 8", "Letter S", "Letter A", "Number 3"])
+        self.choreoStartButton = QPushButton("Start Pattern")
+        self.choreoStartButton.clicked.connect(self._start_choreography_clicked)
+
+        layout = self.commanderBox.layout()
+        layout.addWidget(self.choreoLabel, 6, 0, 1, 3)
+        layout.addWidget(self.choreoCombo, 7, 0, 1, 3)
+        layout.addWidget(self.choreoStartButton, 8, 0, 1, 3)
+
+        self._choreography_running = False
+        self._choreography_steps = []
+        self._choreography_idx = 0
+
     def _set_limiting_enabled(self, rp_limiting_enabled, yaw_limiting_enabled, thrust_limiting_enabled):
 
         self.targetCalRoll.setEnabled(rp_limiting_enabled)
@@ -242,6 +259,11 @@ class FlightTab(TabToolbox, flight_tab_class):
             self.flightModeCombo.currentIndexChanged.emit(flightComboIndex)
 
     def _flight_command(self, action):
+        if self._choreography_running:
+            self._choreography_running = False
+            self.choreoStartButton.setText("Start Pattern")
+            self.choreoCombo.setEnabled(True)
+
         current_z = self._helper.pose_logger.position[2]
         move_dist = 0.5
         move_vel = 0.5
@@ -264,6 +286,110 @@ class FlightTab(TabToolbox, flight_tab_class):
             self._helper.cf.high_level_commander.go_to(0, 0, move_dist, 0, move_dist / move_vel, relative=True)
         elif action == CommanderAction.DOWN:
             self._helper.cf.high_level_commander.go_to(0, 0, -move_dist, 0, move_dist / move_vel, relative=True)
+
+    def _start_choreography_clicked(self):
+        if self._choreography_running:
+            # Stop choreography and land
+            self._choreography_running = False
+            current_z = self._helper.pose_logger.position[2]
+            move_vel = 0.5
+            self._helper.cf.high_level_commander.land(0, max(0.5, current_z / move_vel))
+            self.choreoStartButton.setText("Start Pattern")
+            self.choreoCombo.setEnabled(True)
+        else:
+            self._choreography_running = True
+            self.choreoStartButton.setText("Stop/Land Pattern")
+            self.choreoCombo.setEnabled(False)
+            self._start_choreography(self.choreoCombo.currentText())
+
+    def _start_choreography(self, pattern_name):
+        current_z = self._helper.pose_logger.position[2]
+        self._helper.cf.param.set_value('commander.enHighLevel', '1')
+        
+        steps = []
+        # Takeoff first if not already flying
+        if current_z < 0.15:
+            steps.append(('takeoff', (0.5, 1.5), 1.5))
+            start_z = 0.5
+        else:
+            start_z = current_z
+            
+        if pattern_name == "Circle (O)":
+            import math
+            R = 0.4
+            for i in range(1, 9):
+                theta = 2.0 * math.pi * (i / 8.0)
+                x = R * math.cos(theta) - R
+                y = R * math.sin(theta)
+                steps.append(('go_to', (x, y, start_z, 0, 1.0, False), 1.0))
+        elif pattern_name == "Figure 8":
+            import math
+            for i in range(1, 9):
+                t = 2.0 * math.pi * (i / 8.0)
+                x = 0.5 * math.sin(t)
+                y = 0.25 * math.sin(2.0 * t)
+                steps.append(('go_to', (x, y, start_z, 0, 1.0, False), 1.0))
+        elif pattern_name == "Letter S":
+            # Start at top-right
+            steps.append(('go_to', (0.2, 0.2, start_z, 0, 1.2, False), 1.2))
+            steps.append(('go_to', (0.0, 0.2, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (-0.2, 0.2, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (-0.2, 0.0, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (0.0, 0.0, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (0.2, 0.0, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (0.2, -0.2, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (0.0, -0.2, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (-0.2, -0.2, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (0.0, 0.0, start_z, 0, 1.2, False), 1.2))
+        elif pattern_name == "Letter A":
+            steps.append(('go_to', (-0.2, -0.2, start_z, 0, 1.2, False), 1.2))
+            steps.append(('go_to', (0.0, 0.2, start_z, 0, 1.2, False), 1.2))
+            steps.append(('go_to', (0.2, -0.2, start_z, 0, 1.2, False), 1.2))
+            steps.append(('go_to', (0.1, 0.0, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (-0.1, 0.0, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (0.0, 0.0, start_z, 0, 1.2, False), 1.2))
+        elif pattern_name == "Number 3":
+            steps.append(('go_to', (-0.2, 0.2, start_z, 0, 1.2, False), 1.2))
+            steps.append(('go_to', (0.2, 0.2, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (0.0, 0.0, start_z, 0, 1.2, False), 1.2))
+            steps.append(('go_to', (0.2, -0.2, start_z, 0, 1.2, False), 1.2))
+            steps.append(('go_to', (-0.2, -0.2, start_z, 0, 0.8, False), 0.8))
+            steps.append(('go_to', (0.0, 0.0, start_z, 0, 1.2, False), 1.2))
+
+        # Land
+        steps.append(('land', (0, 1.5), 1.5))
+        
+        self._choreography_steps = steps
+        self._choreography_idx = 0
+        self._run_next_choreography_step()
+
+    def _run_next_choreography_step(self):
+        if not self._isConnected or not self._choreography_running:
+            self._choreography_running = False
+            self.choreoStartButton.setText("Start Pattern")
+            self.choreoCombo.setEnabled(True)
+            return
+            
+        if self._choreography_idx >= len(self._choreography_steps):
+            self._choreography_running = False
+            self.choreoStartButton.setText("Start Pattern")
+            self.choreoCombo.setEnabled(True)
+            return
+            
+        action, args, duration = self._choreography_steps[self._choreography_idx]
+        self._choreography_idx += 1
+        
+        if action == 'takeoff':
+            height, duration_val = args
+            self._helper.cf.high_level_commander.takeoff(height, duration_val)
+        elif action == 'go_to':
+            x, y, z, yaw, duration_val, relative = args
+            self._helper.cf.high_level_commander.go_to(x, y, z, yaw, duration_val, relative)
+        elif action == 'land':
+            height, duration_val = args
+            self._helper.cf.high_level_commander.land(height, duration_val)
+            
+        QTimer.singleShot(int(duration * 1000), self._run_next_choreography_step)
 
     def _logging_error(self, log_conf, msg):
         QMessageBox.about(self, "Log error",
@@ -480,6 +606,7 @@ class FlightTab(TabToolbox, flight_tab_class):
         self._helper.inputDeviceReader.set_alt_hold_available(available)
 
     def disconnected(self, linkURI):
+        self._choreography_running = False
         self._isConnected = False
         self.ai.setRollPitch(0, 0)
         self.actualM1.setValue(0)
@@ -608,6 +735,10 @@ class FlightTab(TabToolbox, flight_tab_class):
 
     def updateEmergencyStop(self, emergencyStop):
         if emergencyStop:
+            if self._choreography_running:
+                self._choreography_running = False
+                self.choreoStartButton.setText("Start Pattern")
+                self.choreoCombo.setEnabled(True)
             self.setMotorLabelsEnabled(False)
             self._helper.cf.supervisor.send_emergency_stop()
             # TODO krri disarm?

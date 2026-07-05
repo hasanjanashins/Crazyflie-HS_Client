@@ -64,6 +64,7 @@ dev = ['pre-commit']
 
 [project.scripts]
 cfclient = "cfclient.gui:main"
+hsclient = "cfclient.gui:main"
 cfheadless = "cfclient.headless:main"
 cfloader = "cfloader:main"
 cfzmq = "cfzmq:main"
