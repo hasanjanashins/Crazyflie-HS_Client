@@ -34,7 +34,7 @@ from enum import Enum
 
 from PyQt6 import uic
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
-from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtWidgets import QMessageBox, QPushButton, QGroupBox, QCheckBox, QVBoxLayout
 
 import cfclient
 from cfclient.ui.widgets.ai import AttitudeIndicator
@@ -102,6 +102,7 @@ class FlightTab(TabToolbox, flight_tab_class):
     _hover_input_updated_signal = pyqtSignal(float, float, float, float)
 
     _log_error_signal = pyqtSignal(object, str)
+    _supervisor_and_arming_signal = pyqtSignal(bool)
 
     # UI_DATA_UPDATE_FPS = 10
 
@@ -122,8 +123,28 @@ class FlightTab(TabToolbox, flight_tab_class):
         super(FlightTab, self).__init__(helper, 'Flight Control')
         self.setupUi(self)
 
+        # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+        # Arming Control Panel
+        self.armingGroupBox = QGroupBox("Arming Control")
+        arming_layout = QVBoxLayout()
+
+        self.armDisarmButton = QPushButton("Arm")
+        self.armDisarmButton.clicked.connect(self.updateArm)
+        arming_layout.addWidget(self.armDisarmButton)
+
+        self.allowArmCheckBox = QCheckBox("Enable Arming Button")
+        self.allowArmCheckBox.setChecked(True)
+        self.allowArmCheckBox.stateChanged.connect(self._allow_arm_changed)
+        arming_layout.addWidget(self.allowArmCheckBox)
+
+        self.armingGroupBox.setLayout(arming_layout)
+
+        # Insert the arming group box into the main left vertical layout (below Basic Flight Control)
+        self.verticalLayout.insertWidget(1, self.armingGroupBox)
+
         self.disconnectedSignal.connect(self.disconnected)
         self.connectionFinishedSignal.connect(self.connected)
+        self._supervisor_and_arming_signal.connect(self._update_supervisor_and_arming)
         # Incomming signals
         self._helper.cf.connected.add_callback(
             self.connectionFinishedSignal.emit)
@@ -187,10 +208,34 @@ class FlightTab(TabToolbox, flight_tab_class):
         self.commanderUpButton.clicked.connect(lambda: self._flight_command(CommanderAction.UP))
         self.commanderDownButton.clicked.connect(lambda: self._flight_command(CommanderAction.DOWN))
         self._update_flight_commander(False)
+        self.commanderBox.setVisible(False)
 
+        # ===== HS_CLIENT CUSTOM ARM/DISARM =====
         # Supervisor
         self._supervisor_info_bitfield = 0
+        self._legacy_armed = False
+        self._arming_requested = False
         self.armButton.clicked.connect(self.updateArm)
+        self.idle_arm_timer = QTimer()
+        self.idle_arm_timer.timeout.connect(self._send_idle_setpoint)
+        self._helper.stop_idle_timer = self.idle_arm_timer.stop
+        self._manual_thrust_val = 12000
+        self._manual_roll_val = 0.0
+        self._manual_pitch_val = 0.0
+        self._manual_yaw_val = 0.0
+        self._manual_height_val = 0.0
+
+        self.targetThrust.setReadOnly(False)
+        self.targetRoll.setReadOnly(False)
+        self.targetPitch.setReadOnly(False)
+        self.targetYaw.setReadOnly(False)
+        self.targetHeight.setReadOnly(False)
+
+        self.targetThrust.textChanged.connect(self._manual_thrust_changed)
+        self.targetRoll.textChanged.connect(self._manual_roll_changed)
+        self.targetPitch.textChanged.connect(self._manual_pitch_changed)
+        self.targetYaw.textChanged.connect(self._manual_yaw_changed)
+        self.targetHeight.textChanged.connect(self._manual_height_changed)
         self._update_supervisor_and_arming(False)
 
         self.uiSetupReady()
@@ -198,6 +243,9 @@ class FlightTab(TabToolbox, flight_tab_class):
         self._helper.cf.param.add_update_callback(group="imu_sensors", cb=self._set_available_sensors)
 
         self._helper.cf.param.all_updated.add_callback(self._all_params_updated)
+        self._helper.cf.param.add_update_callback(group="system", name="arm", cb=self._system_arm_param_updated)
+        self._helper.cf.param.add_update_callback(group="system", name="forceArm", cb=self._system_arm_param_updated)
+        self._helper.cf.param.add_update_callback(group="motorPowerSet", name="enable", cb=self._system_arm_param_updated)
 
         self.logAltHold = None
 
@@ -215,23 +263,6 @@ class FlightTab(TabToolbox, flight_tab_class):
         self._limiting_updated.connect(self._set_limiting_enabled)
 
         self._helper.pose_logger.data_received_cb.add_callback(self._pose_data_signal.emit)
-
-        # Choreography UI
-        from PyQt6.QtWidgets import QLabel, QComboBox, QPushButton
-        self.choreoLabel = QLabel("Choreography (pattern in air):")
-        self.choreoCombo = QComboBox()
-        self.choreoCombo.addItems(["Circle (O)", "Figure 8", "Letter S", "Letter A", "Number 3"])
-        self.choreoStartButton = QPushButton("Start Pattern")
-        self.choreoStartButton.clicked.connect(self._start_choreography_clicked)
-
-        layout = self.commanderBox.layout()
-        layout.addWidget(self.choreoLabel, 6, 0, 1, 3)
-        layout.addWidget(self.choreoCombo, 7, 0, 1, 3)
-        layout.addWidget(self.choreoStartButton, 8, 0, 1, 3)
-
-        self._choreography_running = False
-        self._choreography_steps = []
-        self._choreography_idx = 0
 
     def _set_limiting_enabled(self, rp_limiting_enabled, yaw_limiting_enabled, thrust_limiting_enabled):
 
@@ -259,6 +290,9 @@ class FlightTab(TabToolbox, flight_tab_class):
             self.flightModeCombo.currentIndexChanged.emit(flightComboIndex)
 
     def _flight_command(self, action):
+        self.idle_arm_timer.stop()
+        if self._helper.cf.param.toc and self._helper.cf.param.toc.get_element_by_complete_name("motorPowerSet.enable"):
+            self._helper.cf.param.set_value("motorPowerSet.enable", "0")
         if self._choreography_running:
             self._choreography_running = False
             self.choreoStartButton.setText("Start Pattern")
@@ -286,110 +320,6 @@ class FlightTab(TabToolbox, flight_tab_class):
             self._helper.cf.high_level_commander.go_to(0, 0, move_dist, 0, move_dist / move_vel, relative=True)
         elif action == CommanderAction.DOWN:
             self._helper.cf.high_level_commander.go_to(0, 0, -move_dist, 0, move_dist / move_vel, relative=True)
-
-    def _start_choreography_clicked(self):
-        if self._choreography_running:
-            # Stop choreography and land
-            self._choreography_running = False
-            current_z = self._helper.pose_logger.position[2]
-            move_vel = 0.5
-            self._helper.cf.high_level_commander.land(0, max(0.5, current_z / move_vel))
-            self.choreoStartButton.setText("Start Pattern")
-            self.choreoCombo.setEnabled(True)
-        else:
-            self._choreography_running = True
-            self.choreoStartButton.setText("Stop/Land Pattern")
-            self.choreoCombo.setEnabled(False)
-            self._start_choreography(self.choreoCombo.currentText())
-
-    def _start_choreography(self, pattern_name):
-        current_z = self._helper.pose_logger.position[2]
-        self._helper.cf.param.set_value('commander.enHighLevel', '1')
-        
-        steps = []
-        # Takeoff first if not already flying
-        if current_z < 0.15:
-            steps.append(('takeoff', (0.5, 1.5), 1.5))
-            start_z = 0.5
-        else:
-            start_z = current_z
-            
-        if pattern_name == "Circle (O)":
-            import math
-            R = 0.4
-            for i in range(1, 9):
-                theta = 2.0 * math.pi * (i / 8.0)
-                x = R * math.cos(theta) - R
-                y = R * math.sin(theta)
-                steps.append(('go_to', (x, y, start_z, 0, 1.0, False), 1.0))
-        elif pattern_name == "Figure 8":
-            import math
-            for i in range(1, 9):
-                t = 2.0 * math.pi * (i / 8.0)
-                x = 0.5 * math.sin(t)
-                y = 0.25 * math.sin(2.0 * t)
-                steps.append(('go_to', (x, y, start_z, 0, 1.0, False), 1.0))
-        elif pattern_name == "Letter S":
-            # Start at top-right
-            steps.append(('go_to', (0.2, 0.2, start_z, 0, 1.2, False), 1.2))
-            steps.append(('go_to', (0.0, 0.2, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (-0.2, 0.2, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (-0.2, 0.0, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (0.0, 0.0, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (0.2, 0.0, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (0.2, -0.2, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (0.0, -0.2, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (-0.2, -0.2, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (0.0, 0.0, start_z, 0, 1.2, False), 1.2))
-        elif pattern_name == "Letter A":
-            steps.append(('go_to', (-0.2, -0.2, start_z, 0, 1.2, False), 1.2))
-            steps.append(('go_to', (0.0, 0.2, start_z, 0, 1.2, False), 1.2))
-            steps.append(('go_to', (0.2, -0.2, start_z, 0, 1.2, False), 1.2))
-            steps.append(('go_to', (0.1, 0.0, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (-0.1, 0.0, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (0.0, 0.0, start_z, 0, 1.2, False), 1.2))
-        elif pattern_name == "Number 3":
-            steps.append(('go_to', (-0.2, 0.2, start_z, 0, 1.2, False), 1.2))
-            steps.append(('go_to', (0.2, 0.2, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (0.0, 0.0, start_z, 0, 1.2, False), 1.2))
-            steps.append(('go_to', (0.2, -0.2, start_z, 0, 1.2, False), 1.2))
-            steps.append(('go_to', (-0.2, -0.2, start_z, 0, 0.8, False), 0.8))
-            steps.append(('go_to', (0.0, 0.0, start_z, 0, 1.2, False), 1.2))
-
-        # Land
-        steps.append(('land', (0, 1.5), 1.5))
-        
-        self._choreography_steps = steps
-        self._choreography_idx = 0
-        self._run_next_choreography_step()
-
-    def _run_next_choreography_step(self):
-        if not self._isConnected or not self._choreography_running:
-            self._choreography_running = False
-            self.choreoStartButton.setText("Start Pattern")
-            self.choreoCombo.setEnabled(True)
-            return
-            
-        if self._choreography_idx >= len(self._choreography_steps):
-            self._choreography_running = False
-            self.choreoStartButton.setText("Start Pattern")
-            self.choreoCombo.setEnabled(True)
-            return
-            
-        action, args, duration = self._choreography_steps[self._choreography_idx]
-        self._choreography_idx += 1
-        
-        if action == 'takeoff':
-            height, duration_val = args
-            self._helper.cf.high_level_commander.takeoff(height, duration_val)
-        elif action == 'go_to':
-            x, y, z, yaw, duration_val, relative = args
-            self._helper.cf.high_level_commander.go_to(x, y, z, yaw, duration_val, relative)
-        elif action == 'land':
-            height, duration_val = args
-            self._helper.cf.high_level_commander.land(height, duration_val)
-            
-        QTimer.singleShot(int(duration * 1000), self._run_next_choreography_step)
 
     def _logging_error(self, log_conf, msg):
         QMessageBox.about(self, "Log error",
@@ -436,10 +366,14 @@ class FlightTab(TabToolbox, flight_tab_class):
                 (self._helper.inputDeviceReader.get_assisted_control() ==
                  self._helper.inputDeviceReader.ASSISTED_CONTROL_HEIGHTHOLD)):
 
-            self.targetRoll.setText(("%0.2f deg" % roll))
-            self.targetPitch.setText(("%0.2f deg" % pitch))
-            self.targetYaw.setText(("%0.2f deg/s" % yaw))
-            self.targetHeight.setText(("%.2f m" % height))
+            if not self.targetRoll.hasFocus():
+                self.targetRoll.setText(("%0.2f deg" % roll))
+            if not self.targetPitch.hasFocus():
+                self.targetPitch.setText(("%0.2f deg" % pitch))
+            if not self.targetYaw.hasFocus():
+                self.targetYaw.setText(("%0.2f deg/s" % yaw))
+            if not self.targetHeight.hasFocus():
+                self.targetHeight.setText(("%.2f m" % height))
             self.ai.setHover(height, self.is_visible())
 
             self._change_input_labels(using_hover_assist=False)
@@ -449,10 +383,14 @@ class FlightTab(TabToolbox, flight_tab_class):
                 (self._helper.inputDeviceReader.get_assisted_control() ==
                  self._helper.inputDeviceReader.ASSISTED_CONTROL_HOVER)):
 
-            self.targetRoll.setText(("%0.2f m/s" % vy))
-            self.targetPitch.setText(("%0.2f m/s" % vx))
-            self.targetYaw.setText(("%0.2f deg/s" % yaw))
-            self.targetHeight.setText(("%.2f m" % height))
+            if not self.targetRoll.hasFocus():
+                self.targetRoll.setText(("%0.2f m/s" % vy))
+            if not self.targetPitch.hasFocus():
+                self.targetPitch.setText(("%0.2f m/s" % vx))
+            if not self.targetYaw.hasFocus():
+                self.targetYaw.setText(("%0.2f deg/s" % yaw))
+            if not self.targetHeight.hasFocus():
+                self.targetHeight.setText(("%.2f m" % height))
             self.ai.setHover(height, self.is_visible())
 
             self._change_input_labels(using_hover_assist=True)
@@ -472,6 +410,9 @@ class FlightTab(TabToolbox, flight_tab_class):
             self.armButton.setStyleSheet("")
             self.armButton.setText("Arm")
             self.armButton.setEnabled(False)
+            self.armDisarmButton.setStyleSheet("")
+            self.armDisarmButton.setText("Arm")
+            self.armDisarmButton.setEnabled(False)
             self._supervisor_state.setText("")
             self._supervisor_state.setStyleSheet("")
             return
@@ -484,6 +425,9 @@ class FlightTab(TabToolbox, flight_tab_class):
             self.armButton.setText("")
             self.armButton.setEnabled(False)
             self.armButton.setStyleSheet("")
+            self.armDisarmButton.setText("")
+            self.armDisarmButton.setEnabled(False)
+            self.armDisarmButton.setStyleSheet("")
             self._supervisor_state.setText("Locked-please reboot")
             self._supervisor_state.setStyleSheet("background-color: red")
             return
@@ -492,13 +436,18 @@ class FlightTab(TabToolbox, flight_tab_class):
 
         if self._is_crashed():
             self.armButton.setText("Recover")
+            self.armDisarmButton.setText("Recover")
             if self._is_tumbled():
                 self.armButton.setEnabled(False)
                 self.armButton.setStyleSheet("")
+                self.armDisarmButton.setEnabled(False)
+                self.armDisarmButton.setStyleSheet("")
                 self._supervisor_state.setText("Crashed, flip over to recover")
             else:
                 self.armButton.setEnabled(True)
                 self.armButton.setStyleSheet("background-color: red")
+                self.armDisarmButton.setEnabled(True)
+                self.armDisarmButton.setStyleSheet("background-color: red")
                 self._supervisor_state.setText("Crashed, click Recover")
 
             self._supervisor_state.setStyleSheet("background-color: red")
@@ -508,25 +457,42 @@ class FlightTab(TabToolbox, flight_tab_class):
             self.armButton.setEnabled(True)
             self.armButton.setText("Emergency stop")
             self.armButton.setStyleSheet("background-color: red")
+            self.armDisarmButton.setEnabled(True)
+            self.armDisarmButton.setText("Emergency stop")
+            self.armDisarmButton.setStyleSheet("background-color: red")
             self._supervisor_state.setText("Flying")
             return
 
         if self._is_armed():
             self.armButton.setStyleSheet("background-color: red")
+            self.armDisarmButton.setStyleSheet("background-color: red")
             if self._auto_arming():
                 self.armButton.setEnabled(False)
                 self.armButton.setText("Auto armed")
+                self.armDisarmButton.setEnabled(False)
+                self.armDisarmButton.setText("Auto armed")
             else:
                 self.armButton.setEnabled(True)
                 self.armButton.setText("Disarm")
+                self.armDisarmButton.setEnabled(True)
+                self.armDisarmButton.setText("Disarm")
         else:
             self.armButton.setText("Arm")
+            self.armDisarmButton.setText("Arm")
             if self._can_arm():
                 self.armButton.setEnabled(True)
                 self.armButton.setStyleSheet("background-color: lightgreen")
             else:
                 self.armButton.setStyleSheet("")
                 self.armButton.setEnabled(False)
+            
+            # For our armDisarmButton, we allow arming whenever connected
+            self.armDisarmButton.setEnabled(True)
+            self.armDisarmButton.setStyleSheet("background-color: lightgreen")
+
+        # Override enabled state if safety checkbox is unchecked
+        if not self.allowArmCheckBox.isChecked():
+            self.armDisarmButton.setEnabled(False)
 
     def _update_flight_commander(self, connected):
         self.commanderBox.setToolTip(str())
@@ -565,6 +531,7 @@ class FlightTab(TabToolbox, flight_tab_class):
 
     def connected(self, linkURI):
         self._isConnected = True
+        self._legacy_armed = False
         # MOTOR & THRUST
         lg = LogConfig("Motors", Config().get("ui_update_period"))
         lg.add_variable(self.LOG_NAME_THRUST, "uint16_t")
@@ -641,13 +608,23 @@ class FlightTab(TabToolbox, flight_tab_class):
 
         self._update_flight_commander(False)
 
+        self.idle_arm_timer.stop()
+        self._arming_requested = False
         self._supervisor_info_bitfield = 0
+        self._legacy_armed = False
         self._update_supervisor_and_arming(False)
 
     def _can_arm(self):
         return bool(self._supervisor_info_bitfield & 0x0001)
 
+    def _is_legacy_firmware(self):
+        if not self._isConnected:
+            return True
+        return self._helper.cf.platform.get_protocol_version() < 7
+
     def _is_armed(self):
+        if self._is_legacy_firmware():
+            return getattr(self, '_legacy_armed', False)
         return bool(self._supervisor_info_bitfield & 0x0002)
 
     def _auto_arming(self):
@@ -713,12 +690,16 @@ class FlightTab(TabToolbox, flight_tab_class):
         self.targetCalPitch.setValue(pitchCal)
 
     def updateInputControl(self, roll, pitch, yaw, thrust):
-        self.targetRoll.setText(("%0.2f deg" % roll))
-        self.targetPitch.setText(("%0.2f deg" % pitch))
-        self.targetYaw.setText(("%0.2f deg/s" % yaw))
-        self.targetThrust.setText(("%0.2f %%" %
-                                   self.thrustToPercentage(thrust)))
-        self.thrustProgress.setValue(int(thrust))
+        if not self.targetRoll.hasFocus():
+            self.targetRoll.setText(("%0.2f deg" % roll))
+        if not self.targetPitch.hasFocus():
+            self.targetPitch.setText(("%0.2f deg" % pitch))
+        if not self.targetYaw.hasFocus():
+            self.targetYaw.setText(("%0.2f deg/s" % yaw))
+        if not self.targetThrust.hasFocus():
+            self.targetThrust.setText(("%0.2f %%" %
+                                       self.thrustToPercentage(thrust)))
+            self.thrustProgress.setValue(int(thrust))
 
         self._change_input_labels(using_hover_assist=False)
 
@@ -735,26 +716,75 @@ class FlightTab(TabToolbox, flight_tab_class):
 
     def updateEmergencyStop(self, emergencyStop):
         if emergencyStop:
-            if self._choreography_running:
-                self._choreography_running = False
-                self.choreoStartButton.setText("Start Pattern")
-                self.choreoCombo.setEnabled(True)
+            self._arming_requested = False
+            self.idle_arm_timer.stop()
             self.setMotorLabelsEnabled(False)
             self._helper.cf.supervisor.send_emergency_stop()
-            # TODO krri disarm?
         else:
             self.setMotorLabelsEnabled(True)
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def arm_drone(self):
+        self._arming_requested = True
+        self.idle_arm_timer.start(20)
+        if self._is_legacy_firmware():
+            self._legacy_armed = True
+            self.update_arm_state(True)
+            if self._helper.cf.param.toc:
+                if self._helper.cf.param.toc.get_element_by_complete_name("system.arm"):
+                    self._helper.cf.param.set_value("system.arm", "1")
+                if self._helper.cf.param.toc.get_element_by_complete_name("system.forceArm"):
+                    self._helper.cf.param.set_value("system.forceArm", "1")
+                if self._helper.cf.param.toc.get_element_by_complete_name("motorPowerSet.enable"):
+                    self._helper.cf.param.set_value("motorPowerSet.enable", "1")
+                for m in ["m1", "m2", "m3", "m4"]:
+                    if self._helper.cf.param.toc.get_element_by_complete_name(f"motorPowerSet.{m}"):
+                        self._helper.cf.param.set_value(f"motorPowerSet.{m}", "19660")
+        self.armButton.setStyleSheet("background-color: orange")
+        self.armDisarmButton.setStyleSheet("background-color: orange")
+        try:
+            self._helper.cf.supervisor.send_arming_request(True)
+            logger.info("HS_Client: Drone arming request sent successfully")
+        except Exception as e:
+            logger.error("HS_Client: Exception arming drone: %s", e)
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def disarm_drone(self):
+        self._arming_requested = False
+        self.idle_arm_timer.stop()
+        self._helper.cf.commander.send_setpoint(0.0, 0.0, 0.0, 0)
+        if self._is_legacy_firmware():
+            self._legacy_armed = False
+            self.update_arm_state(True)
+            if self._helper.cf.param.toc:
+                if self._helper.cf.param.toc.get_element_by_complete_name("system.arm"):
+                    self._helper.cf.param.set_value("system.arm", "0")
+                if self._helper.cf.param.toc.get_element_by_complete_name("system.forceArm"):
+                    self._helper.cf.param.set_value("system.forceArm", "0")
+                if self._helper.cf.param.toc.get_element_by_complete_name("motorPowerSet.enable"):
+                    self._helper.cf.param.set_value("motorPowerSet.enable", "0")
+                for m in ["m1", "m2", "m3", "m4"]:
+                    if self._helper.cf.param.toc.get_element_by_complete_name(f"motorPowerSet.{m}"):
+                        self._helper.cf.param.set_value(f"motorPowerSet.{m}", "0")
+        try:
+            self._helper.cf.supervisor.send_arming_request(False)
+            logger.info("HS_Client: Drone disarming request sent successfully")
+        except Exception as e:
+            logger.error("HS_Client: Exception disarming drone: %s", e)
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def update_arm_state(self, connected):
+        self._update_supervisor_and_arming(connected)
 
     def updateArm(self, from_controller=False):
         if self._is_flying() and not from_controller:
             self._helper.cf.supervisor.send_emergency_stop()
         elif self._is_crashed():
             self._helper.cf.supervisor.send_crash_recovery_request()
-        elif self._is_armed():
-            self._helper.cf.supervisor.send_arming_request(False)
-        elif self._can_arm():
-            self.armButton.setStyleSheet("background-color: orange")
-            self._helper.cf.supervisor.send_arming_request(True)
+        elif self._is_armed() or getattr(self, '_arming_requested', False):
+            self.disarm_drone()
+        else:
+            self.arm_drone()
 
     def flightmodeChange(self, item):
         Config().set("flightmode", str(self.flightModeCombo.itemText(item)))
@@ -899,3 +929,94 @@ class FlightTab(TabToolbox, flight_tab_class):
                 defaultOption = 2
             self._assist_mode_combo.setCurrentIndex(defaultOption)
             self._assist_mode_combo.currentIndexChanged.emit(defaultOption)
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def _allow_arm_changed(self, state):
+        self._update_supervisor_and_arming(self._isConnected)
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def _system_arm_param_updated(self, name, value):
+        self._legacy_armed = bool(int(value))
+        self._supervisor_and_arming_signal.emit(self._isConnected)
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def _send_idle_setpoint(self):
+        logger.info("HS_Client: _send_idle_setpoint timer check: connected=%s, armed=%s, requested=%s",
+                    self._isConnected, self._is_armed(), getattr(self, '_arming_requested', False))
+        if not self._isConnected:
+            logger.info("HS_Client: _send_idle_setpoint stopped because not connected")
+            self.idle_arm_timer.stop()
+            return
+
+        if self._is_armed() or getattr(self, '_arming_requested', False):
+            roll_val = getattr(self, '_manual_roll_val', 0.0)
+            pitch_val = getattr(self, '_manual_pitch_val', 0.0)
+            yaw_val = getattr(self, '_manual_yaw_val', 0.0)
+            thrust_val = getattr(self, '_manual_thrust_val', 12000)
+            height_val = getattr(self, '_manual_height_val', 0.0)
+
+            assisted = self._helper.inputDeviceReader.get_assisted_control()
+            logger.info("HS_Client: sending setpoint: roll=%s, pitch=%s, yaw=%s, thrust=%s, height=%s, assisted=%s",
+                        roll_val, pitch_val, yaw_val, thrust_val, height_val, assisted)
+            if assisted == self._helper.inputDeviceReader.ASSISTED_CONTROL_HEIGHTHOLD:
+                self._helper.cf.commander.send_zdistance_setpoint(roll_val, pitch_val, yaw_val, height_val)
+            elif assisted == self._helper.inputDeviceReader.ASSISTED_CONTROL_HOVER:
+                self._helper.cf.commander.send_hover_setpoint(pitch_val, roll_val, yaw_val, height_val)
+            else:
+                self._helper.cf.commander.send_setpoint(roll_val, pitch_val, yaw_val, thrust_val)
+        else:
+            logger.info("HS_Client: _send_idle_setpoint stopped because not armed")
+            self.idle_arm_timer.stop()
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def _manual_thrust_changed(self, text):
+        if not self.targetThrust.hasFocus():
+            return
+        text = text.replace('%', '').strip()
+        try:
+            percentage = float(text)
+            percentage = max(0.0, min(100.0, percentage))
+            self._manual_thrust_val = int(percentage * 65535 / 100.0)
+            self.thrustProgress.setValue(self._manual_thrust_val)
+        except ValueError:
+            pass
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def _manual_roll_changed(self, text):
+        if not self.targetRoll.hasFocus():
+            return
+        text = text.replace('deg', '').replace('m/s', '').strip()
+        try:
+            self._manual_roll_val = float(text)
+        except ValueError:
+            pass
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def _manual_pitch_changed(self, text):
+        if not self.targetPitch.hasFocus():
+            return
+        text = text.replace('deg', '').replace('m/s', '').strip()
+        try:
+            self._manual_pitch_val = float(text)
+        except ValueError:
+            pass
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def _manual_yaw_changed(self, text):
+        if not self.targetYaw.hasFocus():
+            return
+        text = text.replace('deg/s', '').strip()
+        try:
+            self._manual_yaw_val = float(text)
+        except ValueError:
+            pass
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def _manual_height_changed(self, text):
+        if not self.targetHeight.hasFocus():
+            return
+        text = text.replace('m', '').strip()
+        try:
+            self._manual_height_val = float(text)
+        except ValueError:
+            pass

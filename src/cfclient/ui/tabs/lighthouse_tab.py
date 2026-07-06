@@ -110,6 +110,7 @@ class MarkerPose():
             self._label = scene.visuals.Text(
                 text=self._text,
                 font_size=self.LABEL_SIZE,
+                color='#e2e8f0',
                 pos=self.LABEL_OFFSET,
                 parent=self._scene)
 
@@ -142,9 +143,9 @@ class MarkerPose():
 
 
 class Plot3dLighthouse(scene.SceneCanvas):
-    POSITION_BRUSH = np.array((0, 0, 1.0))
-    BS_BRUSH_VISIBLE = np.array((0.2, 0.5, 0.2))
-    BS_BRUSH_NOT_VISIBLE = np.array((0.8, 0.5, 0.5))
+    POSITION_BRUSH = np.array((0.0, 0.75, 1.0))
+    BS_BRUSH_VISIBLE = np.array((0.0, 0.9, 0.4))
+    BS_BRUSH_NOT_VISIBLE = np.array((1.0, 0.3, 0.3))
 
     VICINITY_DISTANCE = 2.5
     HIGHLIGHT_DISTANCE = 0.5
@@ -164,7 +165,7 @@ class Plot3dLighthouse(scene.SceneCanvas):
         self.unfreeze()
 
         self._view = self.central_widget.add_view()
-        self._view.bgcolor = '#ffffff'
+        self._view.bgcolor = '#13131a'
         self._view.camera = scene.TurntableCamera(
             distance=10.0,
             up='+z',
@@ -181,8 +182,8 @@ class Plot3dLighthouse(scene.SceneCanvas):
             height=plane_size,
             width_segments=plane_size,
             height_segments=plane_size,
-            color=(0.5, 0.5, 0.5, 0.5),
-            edge_color="gray",
+            color=(0.08, 0.1, 0.16, 0.25),
+            edge_color=(0.18, 0.45, 0.85, 0.4),
             parent=self._view.scene)
 
         self._addArrows(1, 0.02, 0.1, 0.1, self._view.scene)
@@ -203,7 +204,7 @@ class Plot3dLighthouse(scene.SceneCanvas):
             [base_len, -hw, 0],
             [base_len, -w, 0],
             [0, -w, 0]],
-            width=1.0, color='red', parent=parent, marker_size=0.0)
+            width=1.0, color='#ff3366', parent=parent, marker_size=0.0)
 
         # Y-axis
         scene.visuals.LinePlot([
@@ -214,7 +215,7 @@ class Plot3dLighthouse(scene.SceneCanvas):
             [-hw, base_len, 0],
             [-w, base_len, 0],
             [-w, 0, 0]],
-            width=1.0, color='green', parent=parent, marker_size=0.0)
+            width=1.0, color='#33cc66', parent=parent, marker_size=0.0)
 
         # Z-axis
         scene.visuals.LinePlot([
@@ -225,7 +226,7 @@ class Plot3dLighthouse(scene.SceneCanvas):
             [0, -hw, base_len],
             [0, -w, base_len],
             [0, -w, 0]],
-            width=1.0, color='blue', parent=parent, marker_size=0.0)
+            width=1.0, color='#3399ff', parent=parent, marker_size=0.0)
 
     def update_cf_pose(self, position, rot):
         if not self._cf:

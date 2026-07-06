@@ -33,6 +33,7 @@ from .ConsoleTab import ConsoleTab
 from .CrtpSharkToolbox import CrtpSharkToolbox
 # from .ExampleTab import ExampleTab
 from .FlightTab import FlightTab
+from .CommandTab import CommandTab
 # from .GpsTab import GpsTab
 from .LEDRingTab import LEDRingTab
 from .LogBlockTab import LogBlockTab
@@ -52,6 +53,7 @@ available = [
     ConsoleTab,
     # ExampleTab,
     FlightTab,
+    CommandTab,
     # GpsTab,
     LEDRingTab,
     ColorLEDTab,
