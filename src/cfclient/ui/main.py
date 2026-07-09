@@ -138,6 +138,9 @@ class MainUI(QtWidgets.QMainWindow, main_window_class):
                                        " fly.")
         self.statusBar().addWidget(self._statusbar_label)
 
+        self._recreated_label = QLabel("re-created by Hasan.")
+        self.statusBar().addPermanentWidget(self._recreated_label)
+
         #
         # We use this hacky-trick to find out if we are in dark-mode and
         # figure out what bgcolor to set from that. We always use the current

@@ -64,10 +64,15 @@ class CommandTab(TabToolbox):
         super(CommandTab, self).__init__(helper, 'Command Flight')
         self._isConnected = False
         self._can_fly_deprecated = 0
+        self._supervisor_info_bitfield = 0
         self._choreography_running = False
         self._choreography_steps = []
         self._choreography_idx = 0
         self._log_conf = None
+
+        self._land_disarm_timer = QTimer(self)
+        self._land_disarm_timer.setSingleShot(True)
+        self._land_disarm_timer.timeout.connect(self._auto_disarm_after_landing)
 
         # Programmatic UI Layout
         main_layout = QVBoxLayout()
@@ -144,10 +149,33 @@ class CommandTab(TabToolbox):
         self._helper.cf.disconnected.add_callback(self._disconnected_signal.emit)
         self._helper.cf.param.all_updated.add_callback(self._all_params_updated_signal.emit)
 
+    def _is_legacy_firmware(self):
+        if not self._isConnected:
+            return True
+        return self._helper.cf.platform.get_protocol_version() < 7
+
+    def _is_armed(self):
+        if not self._isConnected:
+            return False
+        if hasattr(self._helper.mainUI, 'loaded_tab_toolboxes'):
+            flight_tab = self._helper.mainUI.loaded_tab_toolboxes.get('Flight Control')
+            if flight_tab:
+                return flight_tab._is_armed()
+        if not self._is_legacy_firmware():
+            return bool(self._supervisor_info_bitfield & 0x0002)
+        try:
+            return bool(int(self._helper.cf.param.values.get('system.arm', 0))) or \
+                   bool(int(self._helper.cf.param.values.get('motorPowerSet.enable', 0)))
+        except Exception:
+            return False
+
     def _connected(self, link_uri):
         self._isConnected = True
+        self._supervisor_info_bitfield = 0
         lg = LogConfig("CommandCanFly", 100)
         lg.add_variable("sys.canfly")
+        if self._helper.cf.log.toc.get_element_by_complete_name("supervisor.info"):
+            lg.add_variable("supervisor.info")
         try:
             self._helper.cf.log.add_config(lg)
             lg.data_received_cb.add_callback(self._log_data_signal.emit)
@@ -160,24 +188,40 @@ class CommandTab(TabToolbox):
     def _disconnected(self, link_uri):
         self._isConnected = False
         self._can_fly_deprecated = 0
+        self._supervisor_info_bitfield = 0
         self._choreography_running = False
+        self._land_disarm_timer.stop()
         self.choreoStartButton.setText("Start Pattern")
         self.choreoCombo.setEnabled(True)
         self._update_flight_commander(False)
 
     def _log_data_received(self, timestamp, data, log_conf):
+        updated = False
         if "sys.canfly" in data:
             if data["sys.canfly"] != self._can_fly_deprecated:
                 self._can_fly_deprecated = data["sys.canfly"]
-                self._update_flight_commander(self._isConnected)
+                updated = True
+        if "supervisor.info" in data:
+            self._supervisor_info_bitfield = data["supervisor.info"]
+            updated = True
+        if updated:
+            self._update_flight_commander(self._isConnected)
 
     def _all_params_updated(self):
         self._update_flight_commander(self._isConnected)
+        if self._isConnected:
+            if self._helper.cf.param.toc and self._helper.cf.param.toc.get_element_by_complete_name("commander.enHighLevel"):
+                self._helper.cf.param.set_value("commander.enHighLevel", "0")
 
     def _update_flight_commander(self, connected):
         self.commanderBox.setToolTip(str())
         if not connected:
             self.commanderBox.setEnabled(False)
+            return
+
+        if not self._is_armed():
+            self.commanderBox.setEnabled(False)
+            self.commanderBox.setToolTip('Drone must be armed to use Command Based Flight')
             return
 
         if self._can_fly_deprecated == 0:
@@ -189,21 +233,12 @@ class CommandTab(TabToolbox):
             self.commanderBox.setEnabled(False)
             return
 
-        position_decks = ['bcFlow', 'bcFlow2', 'bcLighthouse4', 'bcLoco', 'bcDWM1000']
-        for deck in position_decks:
-            if 'deck' in self._helper.cf.param.values and deck in self._helper.cf.param.values['deck']:
-                if int(self._helper.cf.param.values['deck'][deck]) == 1:
-                    self.commanderBox.setEnabled(True)
-                    break
-        else:
-            self.commanderBox.setToolTip('You need a positioning deck to use Command Based Flight')
-            self.commanderBox.setEnabled(False)
-            return
-
         if JoystickReader().available_devices():
             self.commanderBox.setToolTip('Cannot use both a controller and Command Based Flight')
             self.commanderBox.setEnabled(False)
             return
+
+        self.commanderBox.setEnabled(True)
 
     def _stop_idle_timer(self):
         if hasattr(self._helper, 'stop_idle_timer') and self._helper.stop_idle_timer:
@@ -213,44 +248,50 @@ class CommandTab(TabToolbox):
                 logger.warning("Could not stop idle timer: {}".format(e))
 
     def _flight_command(self, action):
-        self._stop_idle_timer()
+        self._land_disarm_timer.stop()
         if self._choreography_running:
             self._choreography_running = False
             self.choreoStartButton.setText("Start Pattern")
             self.choreoCombo.setEnabled(True)
 
-        current_z = self._helper.pose_logger.position[2]
-        move_dist = 0.5
-        move_vel = 0.5
+        if not hasattr(self._helper.mainUI, 'loaded_tab_toolboxes'):
+            return
+        flight_tab = self._helper.mainUI.loaded_tab_toolboxes.get('Flight Control')
+        if not flight_tab:
+            return
 
         if action == CommanderAction.TAKE_OFF:
-            self._helper.cf.param.set_value('commander.enHighLevel', '1')
-            z_target = current_z + move_dist
-            self._helper.cf.high_level_commander.takeoff(z_target, move_dist / move_vel)
+            flight_tab.takeoff_drone()
         elif action == CommanderAction.LAND:
-            self._helper.cf.high_level_commander.land(0, current_z / move_vel)
+            flight_tab.land_drone()
+        elif action == CommanderAction.HOVER:
+            flight_tab.hover_drone()
         elif action == CommanderAction.LEFT:
-            self._helper.cf.high_level_commander.go_to(0, move_dist, 0, 0, move_dist / move_vel, relative=True)
+            flight_tab.move_left()
         elif action == CommanderAction.RIGHT:
-            self._helper.cf.high_level_commander.go_to(0, -move_dist, 0, 0, move_dist / move_vel, relative=True)
+            flight_tab.move_right()
         elif action == CommanderAction.FORWARD:
-            self._helper.cf.high_level_commander.go_to(move_dist, 0, 0, 0, move_dist / move_vel, relative=True)
+            flight_tab.move_forward()
         elif action == CommanderAction.BACK:
-            self._helper.cf.high_level_commander.go_to(-move_dist, 0, 0, 0, move_dist / move_vel, relative=True)
+            flight_tab.move_back()
         elif action == CommanderAction.UP:
-            self._helper.cf.high_level_commander.go_to(0, 0, move_dist, 0, move_dist / move_vel, relative=True)
+            flight_tab.move_up()
         elif action == CommanderAction.DOWN:
-            self._helper.cf.high_level_commander.go_to(0, 0, -move_dist, 0, move_dist / move_vel, relative=True)
+            flight_tab.move_down()
 
     def _start_choreography_clicked(self):
         self._stop_idle_timer()
+        self._land_disarm_timer.stop()
         if self._choreography_running:
             self._choreography_running = False
             current_z = self._helper.pose_logger.position[2]
             move_vel = 0.5
-            self._helper.cf.high_level_commander.land(0, max(0.5, current_z / move_vel))
+            land_duration = max(0.5, current_z / move_vel)
+            self._helper.cf.high_level_commander.land(0, land_duration)
             self.choreoStartButton.setText("Start Pattern")
             self.choreoCombo.setEnabled(True)
+            duration_ms = int((land_duration + 1.5) * 1000)
+            self._land_disarm_timer.start(duration_ms)
         else:
             self._choreography_running = True
             self.choreoStartButton.setText("Stop/Land Pattern")
@@ -325,6 +366,10 @@ class CommandTab(TabToolbox):
             self._choreography_running = False
             self.choreoStartButton.setText("Start Pattern")
             self.choreoCombo.setEnabled(True)
+            if hasattr(self._helper.mainUI, 'loaded_tab_toolboxes'):
+                flight_tab = self._helper.mainUI.loaded_tab_toolboxes.get('Flight Control')
+                if flight_tab:
+                    flight_tab.disarm_drone()
             return
             
         action, args, duration = self._choreography_steps[self._choreography_idx]
@@ -341,3 +386,10 @@ class CommandTab(TabToolbox):
             self._helper.cf.high_level_commander.land(height, duration_val)
             
         QTimer.singleShot(int(duration * 1000), self._run_next_choreography_step)
+
+    def _auto_disarm_after_landing(self):
+        logger.info("CommandTab: Landing completed, auto-disarming drone.")
+        if hasattr(self._helper.mainUI, 'loaded_tab_toolboxes'):
+            flight_tab = self._helper.mainUI.loaded_tab_toolboxes.get('Flight Control')
+            if flight_tab:
+                flight_tab.disarm_drone()

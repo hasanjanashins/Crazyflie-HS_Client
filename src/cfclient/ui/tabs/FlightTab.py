@@ -218,8 +218,12 @@ class FlightTab(TabToolbox, flight_tab_class):
         self.armButton.clicked.connect(self.updateArm)
         self.idle_arm_timer = QTimer()
         self.idle_arm_timer.timeout.connect(self._send_idle_setpoint)
-        self._helper.stop_idle_timer = self.idle_arm_timer.stop
+        self._helper.stop_idle_timer = self.stop_idle_timer_and_notify
         self._manual_thrust_val = 12000
+        self._target_thrust = 12000
+        self._current_thrust = 12000
+        self._is_landing = False
+        self._landing_settle_counter = 0
         self._manual_roll_val = 0.0
         self._manual_pitch_val = 0.0
         self._manual_yaw_val = 0.0
@@ -290,7 +294,7 @@ class FlightTab(TabToolbox, flight_tab_class):
             self.flightModeCombo.currentIndexChanged.emit(flightComboIndex)
 
     def _flight_command(self, action):
-        self.idle_arm_timer.stop()
+        self.stop_idle_timer_and_notify()
         if self._helper.cf.param.toc and self._helper.cf.param.toc.get_element_by_complete_name("motorPowerSet.enable"):
             self._helper.cf.param.set_value("motorPowerSet.enable", "0")
         if self._choreography_running:
@@ -493,6 +497,11 @@ class FlightTab(TabToolbox, flight_tab_class):
         # Override enabled state if safety checkbox is unchecked
         if not self.allowArmCheckBox.isChecked():
             self.armDisarmButton.setEnabled(False)
+
+        if hasattr(self._helper.mainUI, 'loaded_tab_toolboxes'):
+            command_tab = self._helper.mainUI.loaded_tab_toolboxes.get('Command Flight')
+            if command_tab:
+                command_tab._update_flight_commander(connected)
 
     def _update_flight_commander(self, connected):
         self.commanderBox.setToolTip(str())
@@ -726,6 +735,10 @@ class FlightTab(TabToolbox, flight_tab_class):
     # ===== HS_CLIENT CUSTOM ARM/DISARM =====
     def arm_drone(self):
         self._arming_requested = True
+        self._target_thrust = 12000
+        self._current_thrust = 12000
+        self._is_landing = False
+        self._landing_settle_counter = 0
         self.idle_arm_timer.start(20)
         if self._is_legacy_firmware():
             self._legacy_armed = True
@@ -751,6 +764,10 @@ class FlightTab(TabToolbox, flight_tab_class):
     # ===== HS_CLIENT CUSTOM ARM/DISARM =====
     def disarm_drone(self):
         self._arming_requested = False
+        self._target_thrust = 12000
+        self._current_thrust = 12000
+        self._is_landing = False
+        self._landing_settle_counter = 0
         self.idle_arm_timer.stop()
         self._helper.cf.commander.send_setpoint(0.0, 0.0, 0.0, 0)
         if self._is_legacy_firmware():
@@ -855,6 +872,8 @@ class FlightTab(TabToolbox, flight_tab_class):
         self._populate_assisted_mode_dropdown()
         self._update_flight_commander(True)
         self._update_supervisor_and_arming(True)
+        if self._helper.cf.param.toc and self._helper.cf.param.toc.get_element_by_complete_name("commander.enHighLevel"):
+            self._helper.cf.param.set_value("commander.enHighLevel", "0")
 
     def _populate_assisted_mode_dropdown(self):
         self._assist_mode_combo.addItem("Altitude hold", 0)
@@ -940,30 +959,72 @@ class FlightTab(TabToolbox, flight_tab_class):
         self._supervisor_and_arming_signal.emit(self._isConnected)
 
     # ===== HS_CLIENT CUSTOM ARM/DISARM =====
+    def stop_idle_timer_and_notify(self):
+        self.idle_arm_timer.stop()
+        try:
+            self._helper.cf.commander.send_notify_setpoint_stop()
+            logger.info("HS_Client: Stopped idle timer and sent notify setpoint stop")
+        except Exception as e:
+            logger.warning("HS_Client: Could not send notify setpoint stop: %s", e)
+
+    # ===== HS_CLIENT CUSTOM ARM/DISARM =====
     def _send_idle_setpoint(self):
-        logger.info("HS_Client: _send_idle_setpoint timer check: connected=%s, armed=%s, requested=%s",
-                    self._isConnected, self._is_armed(), getattr(self, '_arming_requested', False))
         if not self._isConnected:
-            logger.info("HS_Client: _send_idle_setpoint stopped because not connected")
             self.idle_arm_timer.stop()
             return
 
         if self._is_armed() or getattr(self, '_arming_requested', False):
+            # Ramp thrust
+            if self._current_thrust < self._target_thrust:
+                self._current_thrust = min(self._target_thrust, self._current_thrust + 500)
+            elif self._current_thrust > self._target_thrust:
+                self._current_thrust = max(self._target_thrust, self._current_thrust - 120)
+
+            # Update UI progress bar and text label
+            self.thrustProgress.setValue(int(self._current_thrust))
+            self.targetThrust.setText("%0.2f %%" % self.thrustToPercentage(self._current_thrust))
+
+            # Auto-disarm check when landing ramps down to idle (wait 2 seconds)
+            if getattr(self, '_is_landing', False) and self._current_thrust <= 12000:
+                self._landing_settle_counter = getattr(self, '_landing_settle_counter', 0) + 1
+                if self._landing_settle_counter >= 100:
+                    self._is_landing = False
+                    self._landing_settle_counter = 0
+                    self.disarm_drone()
+                    return
+
             roll_val = getattr(self, '_manual_roll_val', 0.0)
             pitch_val = getattr(self, '_manual_pitch_val', 0.0)
             yaw_val = getattr(self, '_manual_yaw_val', 0.0)
-            thrust_val = getattr(self, '_manual_thrust_val', 12000)
-            height_val = getattr(self, '_manual_height_val', 0.0)
 
-            assisted = self._helper.inputDeviceReader.get_assisted_control()
-            logger.info("HS_Client: sending setpoint: roll=%s, pitch=%s, yaw=%s, thrust=%s, height=%s, assisted=%s",
-                        roll_val, pitch_val, yaw_val, thrust_val, height_val, assisted)
-            if assisted == self._helper.inputDeviceReader.ASSISTED_CONTROL_HEIGHTHOLD:
-                self._helper.cf.commander.send_zdistance_setpoint(roll_val, pitch_val, yaw_val, height_val)
-            elif assisted == self._helper.inputDeviceReader.ASSISTED_CONTROL_HOVER:
-                self._helper.cf.commander.send_hover_setpoint(pitch_val, roll_val, yaw_val, height_val)
-            else:
-                self._helper.cf.commander.send_setpoint(roll_val, pitch_val, yaw_val, thrust_val)
+            # Sync motor power parameters if legacy motor power override is active
+            if self._helper.cf.param.toc:
+                has_enable = self._helper.cf.param.toc.get_element_by_complete_name("motorPowerSet.enable")
+                is_override_enabled = False
+                if has_enable:
+                    val = 0
+                    if 'motorPowerSet.enable' in self._helper.cf.param.values:
+                        val = self._helper.cf.param.values['motorPowerSet.enable']
+                    elif 'motorPowerSet' in self._helper.cf.param.values and 'enable' in self._helper.cf.param.values['motorPowerSet']:
+                        val = self._helper.cf.param.values['motorPowerSet']['enable']
+                    is_override_enabled = (str(val) == '1')
+
+                if is_override_enabled:
+                    thrust_str = str(int(self._current_thrust))
+                    for m in ["m1", "m2", "m3", "m4"]:
+                        if self._helper.cf.param.toc.get_element_by_complete_name(f"motorPowerSet.{m}"):
+                            curr_val = '0'
+                            full_name = f"motorPowerSet.{m}"
+                            if full_name in self._helper.cf.param.values:
+                                curr_val = self._helper.cf.param.values[full_name]
+                            elif 'motorPowerSet' in self._helper.cf.param.values and m in self._helper.cf.param.values['motorPowerSet']:
+                                curr_val = self._helper.cf.param.values['motorPowerSet'][m]
+                            
+                            if str(curr_val) != thrust_str:
+                                self._helper.cf.param.set_value(f"motorPowerSet.{m}", thrust_str)
+
+            # Send low level stabilized attitude setpoint
+            self._helper.cf.commander.send_setpoint(roll_val, pitch_val, yaw_val, int(self._current_thrust))
         else:
             logger.info("HS_Client: _send_idle_setpoint stopped because not armed")
             self.idle_arm_timer.stop()
@@ -977,6 +1038,7 @@ class FlightTab(TabToolbox, flight_tab_class):
             percentage = float(text)
             percentage = max(0.0, min(100.0, percentage))
             self._manual_thrust_val = int(percentage * 65535 / 100.0)
+            self._target_thrust = self._manual_thrust_val
             self.thrustProgress.setValue(self._manual_thrust_val)
         except ValueError:
             pass
@@ -1020,3 +1082,55 @@ class FlightTab(TabToolbox, flight_tab_class):
             self._manual_height_val = float(text)
         except ValueError:
             pass
+
+    # ===== HS_CLIENT CUSTOM FLIGHT CONTROL HELPER METHODS =====
+    def hover_drone(self):
+        # Set base hover thrust to 28180 (43% of max thrust) and start ramping from 19005 (29%)
+        self._current_thrust = 19005
+        self._target_thrust = 28180
+        self._manual_thrust_val = self._target_thrust
+        self._is_landing = False
+        self._landing_settle_counter = 0
+        if not self.idle_arm_timer.isActive():
+            self.idle_arm_timer.start(20)
+        logger.info("HS_Client: Hover drone triggered, ramping thrust from 29% (19005) to 43% (28180)")
+
+    def takeoff_drone(self):
+        self.hover_drone()
+
+    def land_drone(self):
+        self._target_thrust = 12000
+        self._is_landing = True
+        if not self.idle_arm_timer.isActive():
+            self.idle_arm_timer.start(20)
+        logger.info("HS_Client: Land drone triggered, target thrust set to %s", self._target_thrust)
+
+    def move_up(self):
+        self._target_thrust = min(60000, self._target_thrust + 3276) # +5% of max thrust (3276)
+        self._manual_thrust_val = self._target_thrust
+        logger.info("HS_Client: Move up triggered, target thrust set to %s", self._target_thrust)
+
+    def move_down(self):
+        self._target_thrust = max(15000, self._target_thrust - 3276) # -5% of max thrust (3276)
+        self._manual_thrust_val = self._target_thrust
+        logger.info("HS_Client: Move down triggered, target thrust set to %s", self._target_thrust)
+
+    def move_left(self):
+        self._manual_roll_val = -5.0
+        QTimer.singleShot(500, self.reset_attitude)
+
+    def move_right(self):
+        self._manual_roll_val = 5.0
+        QTimer.singleShot(500, self.reset_attitude)
+
+    def move_forward(self):
+        self._manual_pitch_val = 5.0
+        QTimer.singleShot(500, self.reset_attitude)
+
+    def move_back(self):
+        self._manual_pitch_val = -5.0
+        QTimer.singleShot(500, self.reset_attitude)
+
+    def reset_attitude(self):
+        self._manual_roll_val = 0.0
+        self._manual_pitch_val = 0.0
