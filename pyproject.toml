@@ -77,3 +77,13 @@ version_file = "src/cfclient/version.py"
 version_scheme = "no-guess-dev"
 fallback_version = "0.0.1"
 
+[tool.appimage.build]
+app = "cfclient"
+entry_point = "cfclient"
+icon = "cfclient.png"
+desktop = "cfclient.desktop"
+python = "3.13"
+packages = ["appimage"]
+
+
+
