@@ -1,5 +1,5 @@
 ---
-title: Userguide cfclient GUI
+title: Userguide hsclient GUI
 page_id: userguide_client
 sort_order: 1
 ---
@@ -142,7 +142,7 @@ any time the same way.
 
 First connect to the Crazyflie 2.x with the normal connect button. Then open "Connect->Configure 2.x" to reach the configure 2.x dialog
 
-![CF2 config](/docs/images/cfclient_cf2_config.png){:width="500"}
+![CF2 config](/docs/images/hsclient_cf2_config.png){:width="500"}
 
 Once the settings has been made press the write button to save them permanently in the Crazyflie 2.x EEPROM.  Then restart the Crazyflie and connect to the new address.
 
@@ -156,7 +156,7 @@ It is possible to find out the current address of your Crazyflie by following th
 -   Press the Connect button. The Crazyflie is now connected.
 -   Open “Connect->Configure 2.x” to reach the configure 2.x dialog, where you can find out the radio address.
 
-![cfclient usb radio config](/docs/images/cfclient_usb_radio_config.png){:width="500"}
+![hsclient usb radio config](/docs/images/hsclient_usb_radio_config.png){:width="500"}
 
 ### Logging
 
@@ -174,7 +174,7 @@ plotted in the plotter and saved to file in the log block tab.
 To setup a new log block click on the menu \"settings/logging
 configuration\", You then see the following toolbox:
 
-![cfclient logging configuration](/docs/images/client_log-configuration_anotated.png){:align-center}
+![hsclient logging configuration](/docs/images/client_log-configuration_anotated.png){:align-center}
 
 1.  List of log variable in the Crazyflie
 2.  Log variables in the current log block
@@ -214,18 +214,18 @@ but if you have another input-device then it\'s quick to create your own
 configuration. Go to the menu *Input device -\> Configure device
 mapping*.
 
-![cfclient configure device](/docs/images/cfclient_devconfig_select.png){:align-center
+![hsclient configure device](/docs/images/hsclient_devconfig_select.png){:align-center
 width="700"}
 
 Select the device you would like to configure and press *Configure*.
 
-![cfclient configure device axis](/docs/images/cfclient_devconfig_axis.png){:align-center
+![hsclient configure device axis](/docs/images/hsclient_devconfig_axis.png){:align-center
 width="700"}
 
 For each functionality that can be mapped there\'s a *Detect* button, by
 pressing it the following dialog will appear.
 
-![cfclient configure device detect](/docs/images/cfclient_devconfig_dialog.png){:align-center
+![hsclient configure device detect](/docs/images/hsclient_devconfig_dialog.png){:align-center
 width="300"}
 
 Follow the instructions to detect the axis or button that you would like
@@ -237,7 +237,7 @@ Go though all the functionality you would like to map by pressing the
 *Detect* button for each. To be able to save the mapping you will at
 least have to map roll, pitch, yaw and thrust.
 
-![cfclient configure device feedback](/docs/images/cfclient_devconfig_feedback.png){:align-center
+![hsclient configure device feedback](/docs/images/hsclient_devconfig_feedback.png){:align-center
 width="700"}
 
 Once you have mapped functionality you will be able to see the feedback
@@ -280,31 +280,31 @@ For normal usage just enter the *Normal* menu, select the device you
 would like to use and the correct mapping. As a device is selected the
 list of mappings are enabled.
 
-![cfclient devices normal](/docs/images/cfclient_input_normal.png){:align-center
+![hsclient devices normal](/docs/images/hsclient_input_normal.png){:align-center
 width="700"}
 
 If more than one input device is connected then it\'s possible to switch
 to one of the teacher modes.
 
-![cfclient devices mux select](/docs/images/cfclient_input_mux_select.png){:align-center
+![hsclient devices mux select](/docs/images/hsclient_input_mux_select.png){:align-center
 width="700"}
 
 First select the device that should be used for the teacher and then
 it\'s mapping.
 
-![cfclient input teacher](/docs/images/cfclient_input_teacher.png){:align-center
+![hsclient input teacher](/docs/images/hsclient_input_teacher.png){:align-center
 width="700"}
 
 Then select the device that should be used for the student and then
 it\'s mapping.
 
-![cfclient input student](/docs/images/cfclient_input_student.png){:align-center
+![hsclient input student](/docs/images/hsclient_input_student.png){:align-center
 width="700"}
 
 Once this is done you will be able to see the open devices and
 configurations at the bottom of the user interface.
 
-![cfclient input mux configured](/docs/images/cfclient_input_mux_configured.png){:align-center
+![hsclient input mux configured](/docs/images/hsclient_input_mux_configured.png){:align-center
 width="700"}
 
 
@@ -317,11 +317,11 @@ The UI is normally used to get/set parameters, view logged data and send
 control commands to the Crazyflie. Aside from this there\'s also the
 possibility to connect via ZMQ to the client and control several things:
 
--   [Parameters](/docs/functional-areas/cfclient_zmq.md#parameters):
+-   [Parameters](/docs/functional-areas/hsclient_zmq.md#parameters):
     Get/set parameters by name
--   [LED-ring memory](/docs/functional-areas/cfclient_zmq.md#led-ring):
+-   [LED-ring memory](/docs/functional-areas/hsclient_zmq.md#led-ring):
     Write LED ring memory
--   [Input-device](/docs/functional-areas/cfclient_zmq.md#input-device):
+-   [Input-device](/docs/functional-areas/hsclient_zmq.md#input-device):
     Act as an input device
 
 The benefit of using this approach instead of the stand-alone ZMQ

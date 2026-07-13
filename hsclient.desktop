@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Crazyflie Client
+GenericName=Crazyflie PC Client
+Comment=PC client for the Crazyflie helicopter
+Icon=hsclient
+Exec=hsclient
+Terminal=false
+Categories=Utility;Development;

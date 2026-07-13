@@ -4,7 +4,7 @@ page_id: tuning_tab
 sort_order: 12
 ---
 
-![cfclient plotter](/docs/images/tuning_tab.png)
+![hsclient plotter](/docs/images/tuning_tab.png)
 
 This tab is for tuning the PID controller on your Crazyflie platform.
 

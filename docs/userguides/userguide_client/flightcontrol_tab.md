@@ -6,7 +6,7 @@ sort_order: 1
 
 The normal view used when flying is the one seen below.
 
-![cfclient flighttab](/docs/images/cfclient_flightab.png)
+![hsclient flighttab](/docs/images/hsclient_flightab.png)
 
 1.  Flight mode selector (Normal and Advanced):
     * *Normal:* Recommended for beginners.

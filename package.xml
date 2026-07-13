@@ -1,10 +1,10 @@
 <?xml version="1.0"?>
 <package>
-  <!-- Changed the name to cfclient to avoid '_', as, when installed,
+  <!-- Changed the name to hsclient to avoid '_', as, when installed,
        python converts them to '-' which are not allowed in catkin pkgs.
        This prevents get_distribution from working, and retrieving version
        as specified in setup.py -->
-  <name>cfclient</name>
+  <name>hsclient</name>
   <version>2014.04.9001</version>
   <description>Bitcraze Cazyflie nano quadcopter client</description>
 

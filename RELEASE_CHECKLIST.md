@@ -43,4 +43,4 @@ Build distribution
 
 Distribute
 ----------
- 1. Upload the release from ```dist/cfclient-*``` to Github release for this tag
+ 1. Upload the release from ```dist/hsclient-*``` to Github release for this tag

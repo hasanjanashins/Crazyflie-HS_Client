@@ -42,7 +42,7 @@ input-device will not be usable for piloting the Crazyflie:
     configured). Lastly enter the name of the configuration (without
     file extension) and press save. Now restart the application and try
     again.
--   It can happen be that another USB device other than your controller is recognized. Then it might be necessary to blacklist the USB device in the cfclient's config.json file. Check out [the config file explanation](/docs/development/dev_info_client.md#user-configuration-file)
+-   It can happen be that another USB device other than your controller is recognized. Then it might be necessary to blacklist the USB device in the hsclient's config.json file. Check out [the config file explanation](/docs/development/dev_info_client.md#user-configuration-file)
 
 
 ---

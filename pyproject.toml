@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel", "setuptools_scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cfclient"
+name = "hsclient"
 dynamic = ["version"]
 description = "Crazyflie PC client"
 authors = [
@@ -63,9 +63,8 @@ Issues = "https://github.com/bitcraze/crazyflie-clients-python/issues"
 dev = ['pre-commit']
 
 [project.scripts]
-cfclient = "cfclient.gui:main"
-hsclient = "cfclient.gui:main"
-cfheadless = "cfclient.headless:main"
+hsclient = "hsclient.gui:main"
+cfheadless = "hsclient.headless:main"
 cfloader = "cfloader:main"
 cfzmq = "cfzmq:main"
 
@@ -73,15 +72,15 @@ cfzmq = "cfzmq:main"
 include-package-data = true
 
 [tool.setuptools_scm]
-version_file = "src/cfclient/version.py"
+version_file = "src/hsclient/version.py"
 version_scheme = "no-guess-dev"
 fallback_version = "0.0.1"
 
 [tool.appimage.build]
-app = "cfclient"
-entry_point = "cfclient"
-icon = "cfclient.png"
-desktop = "cfclient.desktop"
+app = "hsclient"
+entry_point = "hsclient"
+icon = "hsclient.png"
+desktop = "hsclient.desktop"
 python = "3.13"
 packages = ["appimage"]
 

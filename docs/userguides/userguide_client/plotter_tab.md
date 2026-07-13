@@ -6,7 +6,7 @@ sort_order: 8
 
 The plotter tab can be used to visualize data logged from the Crazyflie.
 
-![cfclient plotter](/docs/images/cfclient_plotter.png)
+![hsclient plotter](/docs/images/hsclient_plotter.png)
 
 1.  Select logging configuration to plot. Read about how to create
     configurations [here](/docs/userguides/userguide_client/#logging).

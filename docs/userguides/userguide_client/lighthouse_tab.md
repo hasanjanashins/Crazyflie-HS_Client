@@ -9,7 +9,7 @@ system when present. It is also used to configure and manage the system.
 For more information on how the Lighthouse system works, please see
 [the firmware documentation](https://www.bitcraze.io/documentation/repository/crazyflie-firmware/master/functional-areas/lighthouse/).
 
-![cfclient positioning](/docs/images/cfclient_lh_main.png)
+![hsclient positioning](/docs/images/hsclient_lh_main.png)
 
 The tab is divided into four sections:
 1.  3D view of the Crazyfle and the base stations
@@ -76,7 +76,7 @@ This section us used to configure the system.
 
 ### Basestation Geometry Management
 
-![cfclient positioning](/docs/images/base_station_geo_dialog.png){:align-center width="700"}
+![hsclient positioning](/docs/images/base_station_geo_dialog.png){:align-center width="700"}
 
 1. This shows the current geometry of the basestations that are saved in the Crazyflie's memory. Either it is empty (no geometry in memory), or there are positions, or there are replacement postions. If you see an arrow like `N/A -> 2.3` or `2.0 -> 2.3`, that means that you just estimated a (new) basestation geometry but it has not been saved to the Crazyflie's permanent memory yet.
 2. *Estimate geometry*: This will open a wizard that will follow you through the steps of estimating the positions of the installed basestations. Check out the [getting started tutorial](https://www.bitcraze.io/documentation/tutorials/getting-started-with-lighthouse/) for more instructions. This is meant for 2+ basestations

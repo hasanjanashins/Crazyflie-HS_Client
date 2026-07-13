@@ -10,11 +10,11 @@ diagnosing client-side issues.
 
 Log messages are shown in the format `LEVEL:LOGGER:MESSAGE`, for example:
 
-    INFO:cfclient.ui.main:Connected to radio://0/80/2M
-    WARNING:cfclient.ui.tabs.FlightTab:No input device found
+    INFO:hsclient.ui.main:Connected to radio://0/80/2M
+    WARNING:hsclient.ui.tabs.FlightTab:No input device found
 
 Controls:
 
 -   *Clear:* Removes all messages from the display.
 
-![cfclient log client tab](/docs/images/cfclient_logclient.png)
+![hsclient log client tab](/docs/images/hsclient_logclient.png)

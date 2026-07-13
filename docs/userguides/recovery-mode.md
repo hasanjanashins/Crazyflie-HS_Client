@@ -3,7 +3,7 @@ title: Recovery firmware flashing
 page_id: recovery-mode
 ---
 
-> _**Only use this type of firmware flashing if your Crazyflie is not booting up properly. Check [the cfclient userguide](/docs/userguides/userguide_client/index.md) for the official instructions on how to upgrade your firmware.**_
+> _**Only use this type of firmware flashing if your Crazyflie is not booting up properly. Check [the hsclient userguide](/docs/userguides/userguide_client/index.md) for the official instructions on how to upgrade your firmware.**_
 
 For updating the Crazyflie firmware there\'s the possibility to enter
 bootloader mode and flash [new
@@ -28,4 +28,4 @@ To update the firmware in the Crazyflie 2.x do the following:
 -   Press \"Program\" and wait (do not restart the Crazyflie until it is finished.)
 -   Press \"Restart in firmware mode\"
 
-_Be aware that no deck firmware be updated in this mode, so please use the [the cfclient userguide](/docs/userguides/userguide_client/index.md) after you have recovered Crazyflie._
+_Be aware that no deck firmware be updated in this mode, so please use the [the hsclient userguide](/docs/userguides/userguide_client/index.md) after you have recovered Crazyflie._

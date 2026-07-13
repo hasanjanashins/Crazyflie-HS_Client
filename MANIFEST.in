@@ -1,5 +1,5 @@
 include README.md
-recursive-include src/cfclient/configs *.json
-recursive-include src/cfclient/ui *.ui
-recursive-include src/cfclient/resources *
-include src/cfclient/version.py
+recursive-include src/hsclient/configs *.json
+recursive-include src/hsclient/ui *.ui
+recursive-include src/hsclient/resources *
+include src/hsclient/version.py

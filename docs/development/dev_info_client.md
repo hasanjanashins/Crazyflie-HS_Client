@@ -40,8 +40,8 @@ device to sending the control values to the Crazyflie.
 ### InputDevice
 
 There are two ways to get input into the client: Input readers and input
-interfaces. On startup the modules *src/cfclient/utils/input/inputreaders* and
-*src/cfclient/utils/input/inputinterfaces* are initialized and these
+interfaces. On startup the modules *src/hsclient/utils/input/inputreaders* and
+*src/hsclient/utils/input/inputinterfaces* are initialized and these
 directories are scanned for implementations that can be used. Each
 python file in these directories represent a \"backend\" that handles
 input. Each backend can have zero, one or multiple devices that it can
@@ -73,7 +73,7 @@ The input interfaces don\'t use any mapping, the devices itself directly
 generate useful values (like roll/pitch/yaw/thrust). Currently there\'s
 two implementations: LeapMotion and ZMQ. Values are read the same way as
 from normal gamepads/joysticks, at 100Hz. For more information on how
-the ZMQ interface works read [here](/docs/functional-areas/cfclient_zmq.md#input-device).
+the ZMQ interface works read [here](/docs/functional-areas/hsclient_zmq.md#input-device).
 
 ---
 
@@ -85,7 +85,7 @@ of the user configuration files are stored in a local config directory,
 hereafter refered to as <local_config_folder>.
 Its location is OS specific. To find your config directory, in the Crazyflie
 client, click on "Settings/Open config folder".
-Most of the files have default versions in the *src/cfclient/configs* directory
+Most of the files have default versions in the *src/hsclient/configs* directory
 that are either copied at the first start up or used in parallel as
 read-only copies to complement what ever is stored in the user
 configuration directory.
@@ -145,7 +145,7 @@ configuration file.
 ### Default configuration file
 
 The source code contains a default configuration file
-(*src/cfclient/configs/config.json*). The file contains two parts: The
+(*src/hsclient/configs/config.json*). The file contains two parts: The
 default writable part and the default read-only part. When the
 application is started for the first time (and */conf*/ doesn\'t exists)
 the writable part of this configuration file is copied to the
@@ -153,7 +153,7 @@ the writable part of this configuration file is copied to the
 part is used for settings that cannot be changed, but shouldn\'t be
 hardcoded in the code. When the application starts and both the user
 config in *<local_config_folder>/config.json* and the read-only part of
-*src/cfclient/configs/config.json* is merged so they can all be
+*src/hsclient/configs/config.json* is merged so they can all be
 accessed in the application.
 
 ``` {.json}
@@ -401,7 +401,7 @@ Input device configurations are used to map raw axis (integers) to
 values such as roll/pitch/yaw/thrust (more info above). The
 configurations are stored in *<local_config_folder>/input*, one file for each
 configuration. The default configurations are stored in
-*src/cfclient/configs*. The first time the configuration starts up (if
+*src/hsclient/configs*. The first time the configuration starts up (if
 *<local_config_folder>/input* doesn\'t exist) the default configurations are copied into
 this directory and can then be used.
 
@@ -525,7 +525,7 @@ The user can configure custom logging configurations from the UI (more
 information on logging/parameter
 frameworks (/doc/crazyflie/dev/arch/logparam) ). These will be saved in
 the *<local_config_folder>/log* directory, one file for each configuration. Default
-logging configurations are stored in the *src/cfclient/configs/log* and
+logging configurations are stored in the *src/hsclient/configs/log* and
 are copied into the user configuration directory on the first status (if
 *<local_config_folder>/log* doesn\'t exist).
 

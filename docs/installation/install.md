@@ -73,7 +73,7 @@ The easiest way to run the client is with `uvx`, which automatically handles ins
 1. Install `uv` by following the [official installation guide](https://docs.astral.sh/uv/getting-started/installation/).
 2. Run the client:
 ```bash
-   uvx cfclient
+   uvx hsclient
 ```
 
 This method requires no manual installation or virtual environment setup. The client runs directly and cleans up afterward.
@@ -85,24 +85,24 @@ For regular use or if you prefer a permanent installation, install from PyPI usi
 1. Create and activate a Python virtual environment to isolate dependencies. See the [official Python venv documentation](https://docs.python.org/3/library/venv.html) for setup instructions.
 2. Install the client using pip, either by running:
     ```bash
-    pip install cfclient
+    pip install hsclient
     ```
     or, for macOS specifically: 
     ```bash
-    python3 -m pip install cfclient
+    python3 -m pip install hsclient
     ```
 3. After installation, run the client with:
     ```bash
-    cfclient
+    hsclient
     ```
     or 
     ```bash
-    python3 -m cfclient.gui
+    python3 -m hsclient.gui
     ```
 
 ### Development Installation (From Source)
 
-If you are planning to do development work with the cfclient, install from source.
+If you are planning to do development work with the hsclient, install from source.
 
 1. Clone the repository
 
@@ -123,7 +123,7 @@ If you are planning to do development work with the cfclient, install from sourc
     ```
 4. After installation, run the client with:
     ```bash
-    cfclient
+    hsclient
     ```
 
 **Note**: Avoid running pip with sudo, as this would install dependencies system-wide and could cause compatibility problems. If pip requests administrator password, you should run the command with `--user` (for example `python3 -m pip install --user -e .`). This should not be required on modern Python distributions though since the `--user` flag seems to be the default behavior.
@@ -149,7 +149,7 @@ You can edit the .ui files for the GUI with QtCreator. For Windows and Mac you c
 ### Debugging the client from an IDE
 
 It is convenient to be able to set breakpoints, examine variables and so on from an IDE when debugging the client. To get
-this to work you need to run the python module `cfclient.gui` as the debug target in the IDE.
+this to work you need to run the python module `hsclient.gui` as the debug target in the IDE.
 
 In VSCode for instance, the launch.json should look something like this:
 
@@ -161,7 +161,7 @@ In VSCode for instance, the launch.json should look something like this:
             "name": "Crazyflie client",
             "type": "python",
             "request": "launch",
-            "module": "cfclient.gui"
+            "module": "hsclient.gui"
         },
     ]
 }

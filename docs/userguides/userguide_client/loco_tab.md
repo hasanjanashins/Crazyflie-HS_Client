@@ -23,7 +23,7 @@ Displays the configured anchor positions and the estimated position of
 the Crazyflie. Can be used to make sure the system is set up correctly
 and that the estimated position is reasonable.
 
-![cfclient positioning](/docs/images/cfclient_position_estimate.png)
+![hsclient positioning](/docs/images/hsclient_position_estimate.png)
 
 1.  Plot showing anchors and Crazyflie
 2.  Sets the graph mode
@@ -72,7 +72,7 @@ an anchor this is indicated in the graphs by highlighting it. This mode
 is useful to identify anchors and verify that the system is correctly
 configured. **NOTE:** Only orks in TWR mode.
 
-![cfclient anchors](/docs/images/cfclient_anchor_identification.png){:align-center
+![hsclient anchors](/docs/images/hsclient_anchor_identification.png){:align-center
 width="700"}
 
 1.  Sets the graph mode

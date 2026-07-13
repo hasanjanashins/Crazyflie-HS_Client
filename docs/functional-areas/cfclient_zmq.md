@@ -1,6 +1,6 @@
 ---
-title: ZMQ implementation of the cfclient
-page_id: cfclient_zmq
+title: ZMQ implementation of the hsclient
+page_id: hsclient_zmq
 ---
 
 

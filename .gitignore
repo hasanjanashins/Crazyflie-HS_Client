@@ -5,8 +5,8 @@ config.json
 dist/*
 build/*
 cache
-src/cfclient.egg-info/*
-src/cfclient/third_party/*
+src/hsclient.egg-info/*
+src/hsclient/third_party/*
 version.py
 log_param_doc.json
 

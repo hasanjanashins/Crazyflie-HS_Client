@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Crazyflie Client
-GenericName=Crazyflie PC Client
-Comment=PC client for the Crazyflie helicopter
-Icon=cfclient
-Exec=cfclient
-Terminal=false
-Categories=Utility;Development;

@@ -40,7 +40,7 @@ import cflib.crtp
 from cflib.crazyflie import Crazyflie
 from cflib.crazyflie.log import LogConfig
 
-import cfclient
+import hsclient
 
 if os.name == 'posix':
     print('Disabling standard output for libraries!')
@@ -321,7 +321,7 @@ class ZMQServer():
         """Start threads and bind ports"""
         cflib.crtp.init_drivers()
         self._cf = Crazyflie(ro_cache=None,
-                             rw_cache=cfclient.config_path + "/cache")
+                             rw_cache=hsclient.config_path + "/cache")
 
         signal.signal(signal.SIGINT, signal.SIG_DFL)
 

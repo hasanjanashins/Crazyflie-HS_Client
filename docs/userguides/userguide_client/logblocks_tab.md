@@ -7,7 +7,7 @@ sort_order: 5
 The log blocks tab shows all saved log configurations and lets you start/stop
 them and write their data to file.
 
-![cfclient log blocks](/docs/images/cfclient_logblocks_marked.png)
+![hsclient log blocks](/docs/images/hsclient_logblocks_marked.png)
 
 1.  Fields
     -   *ID:* Block ID on the Crazyflie
