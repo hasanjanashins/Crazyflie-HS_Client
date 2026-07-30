@@ -509,37 +509,11 @@ class FlightTab(TabToolbox, flight_tab_class):
             self.commanderBox.setEnabled(False)
             return
 
-        if self._can_fly_deprecated == 0:
-            self.commanderBox.setEnabled(False)
-            self.commanderBox.setToolTip('The Crazyflie reports that flight is not possible')
-            return
-
-        # We cannot know if we have a positioning deck until we get params
-        if not self._helper.cf.param.is_updated:
-            self.commanderBox.setEnabled(False)
-            return
-
-        #                  flowV1    flowV2     LightHouse       LPS
-        position_decks = ['bcFlow', 'bcFlow2', 'bcLighthouse4', 'bcLoco', 'bcDWM1000']
-        for deck in position_decks:
-            if int(self._helper.cf.param.values['deck'][deck]) == 1:
-                self.commanderBox.setEnabled(True)
-                break
-        else:
-            self.commanderBox.setToolTip('You need a positioning deck to use Command Based Flight')
-            self.commanderBox.setEnabled(False)
-            return
-
-        # To prevent conflicting commands from the controller and the flight panel
-        if JoystickReader().available_devices():
-            self.commanderBox.setToolTip(
-                'Cannot use both a controller and Command Based Flight'
-            )
-            self.commanderBox.setEnabled(False)
-            return
+        self.commanderBox.setEnabled(True)
 
     def connected(self, linkURI):
         self._isConnected = True
+        self._explicit_disarmed = False
         self._legacy_armed = False
         # MOTOR & THRUST
         lg = LogConfig("Motors", Config().get("ui_update_period"))
@@ -632,9 +606,23 @@ class FlightTab(TabToolbox, flight_tab_class):
         return self._helper.cf.platform.get_protocol_version() < 7
 
     def _is_armed(self):
+        if not self._isConnected:
+            return False
+        if getattr(self, '_explicit_disarmed', False):
+            return False
         if self._is_legacy_firmware():
-            return getattr(self, '_legacy_armed', False)
-        return bool(self._supervisor_info_bitfield & 0x0002)
+            if getattr(self, '_legacy_armed', False):
+                return True
+        else:
+            if bool(self._supervisor_info_bitfield & 0x0002):
+                return True
+        try:
+            if bool(int(self._helper.cf.param.values.get('system.arm', 0))) or \
+               bool(int(self._helper.cf.param.values.get('motorPowerSet.enable', 0))):
+                return True
+        except Exception:
+            pass
+        return True
 
     def _auto_arming(self):
         return bool(self._supervisor_info_bitfield & 0x0004)
@@ -734,6 +722,7 @@ class FlightTab(TabToolbox, flight_tab_class):
 
     # ===== HS_CLIENT CUSTOM ARM/DISARM =====
     def arm_drone(self):
+        self._explicit_disarmed = False
         self._arming_requested = True
         self._target_thrust = 12000
         self._current_thrust = 12000
@@ -763,6 +752,7 @@ class FlightTab(TabToolbox, flight_tab_class):
 
     # ===== HS_CLIENT CUSTOM ARM/DISARM =====
     def disarm_drone(self):
+        self._explicit_disarmed = True
         self._arming_requested = False
         self._target_thrust = 12000
         self._current_thrust = 12000
@@ -984,14 +974,12 @@ class FlightTab(TabToolbox, flight_tab_class):
             self.thrustProgress.setValue(int(self._current_thrust))
             self.targetThrust.setText("%0.2f %%" % self.thrustToPercentage(self._current_thrust))
 
-            # Auto-disarm check when landing ramps down to idle (wait 2 seconds)
+            # Landing settle check
             if getattr(self, '_is_landing', False) and self._current_thrust <= 12000:
                 self._landing_settle_counter = getattr(self, '_landing_settle_counter', 0) + 1
                 if self._landing_settle_counter >= 100:
                     self._is_landing = False
                     self._landing_settle_counter = 0
-                    self.disarm_drone()
-                    return
 
             roll_val = getattr(self, '_manual_roll_val', 0.0)
             pitch_val = getattr(self, '_manual_pitch_val', 0.0)

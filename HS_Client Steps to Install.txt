@@ -1,0 +1,43 @@
+Here are the step-by-step instructions to run or install hsclient on any other laptop (Linux, macOS, or Windows):
+
+Step 1: Copy the Project to the New Laptop
+Transfer the Hsflie-clients-python-master folder to the new laptop using a USB drive, ZIP file, or Git clone.
+
+Step 2: Install uv (Recommended Package Manager)
+Open a Terminal / PowerShell window on the new laptop and run the installer for your OS:
+
+🐧 Linux & 🍎 macOS
+Run this in your terminal:
+curl -LsSf https://astral.sh/uv/install.sh | sh
+(If curl is not installed, use wget -qO- https://astral.sh/uv/install.sh | sh)
+
+🪟 Windows
+Open PowerShell and run: powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+Step 3: Run the Application
+Open a terminal or command prompt, navigate into the project folder, and run:cd path/to/Hsflie-clients-python-master
+uv run hsclient
+
+💡 Using One-Click Launcher Scripts:
+
+Linux / macOS: ./run.sh
+Windows: Double-click run.bat (or run run.bat in Command Prompt)
+
+Step 4: (Optional) Install Globally on the Laptop
+If you want to be able to type hsclient in any terminal without navigating into the project folder every time:
+cd path/to/Hsflie-clients-python-master
+uv tool install .
+
+Now you can simply type hsclient anywhere on that laptop to launch the app!
+
+🔧 Troubleshooting & System Requirements
+Linux Qt Dependencies: If running on a fresh Linux install and the app fails to open due to xcb display errors, install the required Qt libraries:
+
+sudo apt update && sudo apt install -y libxcb-xinerama0 libxcb-cursor0
+
+Crazyradio USB Permissions (Linux): To connect to Crazyflie via Crazyradio, set udev rules:
+
+sudo wget https://raw.githubusercontent.com/bitcraze/crazyflie-lib-python/master/cflib/bootloader/99-crazyradio.rules -O /etc/udev/rules.d/99-crazyradio.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+

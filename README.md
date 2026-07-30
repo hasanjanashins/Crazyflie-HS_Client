@@ -4,8 +4,28 @@ This repository contains host applications for the Crazyflie, including the PC c
 These applications provide graphical and command-line interfaces for firmware flashing, flight control, parameter configuration, real-time data logging and visualization, and more.
 All applications are built on [`cflib`](https://github.com/bitcraze/crazyflie-lib-python).
 
+## Quick Start (How to Run)
+
+To run `hsclient` directly from this repository:
+
+### Using `uv` (Recommended)
+```bash
+uv run hsclient
+```
+
+### Using Launcher Scripts
+- **Linux / macOS**: `./run.sh`
+- **Windows**: `run.bat`
+
+### Global Installation via `uv`
+To install `hsclient` globally on your system so you can run `hsclient` from any directory:
+```bash
+uv tool install .
+```
+
 ## Installation
 See the [installation instructions](docs/installation/install.md) in the GitHub docs folder.
+
 
 ## Official Documentation
 

@@ -58,9 +58,22 @@ class UiUtils:
     COLOR_BUTTON_HOVER = '#45475a'
     COLOR_BORDER = '#313244'
 
+    COLOR_CYBER_BG = '#0b0e14'
+    COLOR_CYBER_CARD = '#121824'
+    COLOR_CYBER_CYAN = '#00f0ff'
+    COLOR_CYBER_CYAN_GLOW = '#00a3cc'
+    COLOR_CYBER_PINK = '#ff007f'
+    COLOR_CYBER_PINK_HOVER = '#ff3399'
+    COLOR_CYBER_TEXT = '#e6f1ff'
+    COLOR_CYBER_MUTED = '#7088a8'
+    COLOR_CYBER_BORDER = '#1b263b'
+    COLOR_CYBER_BORDER_ACTIVE = '#00f0ff'
+    COLOR_CYBER_BUTTON = '#162032'
+    COLOR_CYBER_BUTTON_HOVER = '#20304a'
+
     FONT = QFont('Palantino')
 
-    THEMES = ['Default', 'Navy blue', 'Hacker', 'Sleek Dark']
+    THEMES = ['Default', 'Navy blue', 'Hacker', 'Sleek Dark', 'Cyberpunk']
 
     # Note: progress bar styling is required for all themes to make the bars
     # wider on OSX (default is very thin) and display the text in the bar.
@@ -545,11 +558,222 @@ class UiUtils:
             }
         """
 
+    _THEME_CYBERPUNK = """
+            QProgressBar {
+                border: 1px solid """ + COLOR_CYBER_BORDER_ACTIVE + """;
+                border-radius: 4px;
+                text-align: center;
+                background-color: """ + COLOR_CYBER_CARD + """;
+                color: """ + COLOR_CYBER_CYAN + """;
+                font-weight: bold;
+            }
+
+            QProgressBar::chunk {
+                border-radius: 3px;
+                background-color: """ + COLOR_CYBER_CYAN + """;
+            }
+
+            QWidget {
+                background-color: """ + COLOR_CYBER_BG + """;
+                color: """ + COLOR_CYBER_TEXT + """;
+            }
+
+            QMainWindow, QDialog {
+                background-color: """ + COLOR_CYBER_BG + """;
+            }
+
+            QMenuBar, QMenuBar::item {
+                background-color: """ + COLOR_CYBER_BG + """;
+                color: """ + COLOR_CYBER_CYAN + """;
+                font-weight: bold;
+            }
+
+            QMenuBar::item:selected {
+                background-color: """ + COLOR_CYBER_BUTTON_HOVER + """;
+                color: """ + COLOR_CYBER_PINK + """;
+            }
+
+            QMenu {
+                background-color: """ + COLOR_CYBER_CARD + """;
+                color: """ + COLOR_CYBER_TEXT + """;
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+            }
+
+            QMenu::item:selected {
+                background-color: """ + COLOR_CYBER_PINK + """;
+                color: #ffffff;
+            }
+
+            QPushButton {
+                background-color: """ + COLOR_CYBER_BUTTON + """;
+                color: """ + COLOR_CYBER_CYAN + """;
+                border: 1px solid """ + COLOR_CYBER_BORDER_ACTIVE + """;
+                border-radius: 5px;
+                padding: 6px 12px;
+                font-weight: bold;
+            }
+
+            QPushButton:hover {
+                background-color: """ + COLOR_CYBER_BUTTON_HOVER + """;
+                color: #ffffff;
+                border: 1px solid """ + COLOR_CYBER_PINK + """;
+            }
+
+            QPushButton:pressed {
+                background-color: """ + COLOR_CYBER_PINK + """;
+                color: #ffffff;
+            }
+
+            QPushButton:disabled {
+                background-color: #0e131d;
+                color: """ + COLOR_CYBER_MUTED + """;
+                border-color: """ + COLOR_CYBER_BORDER + """;
+            }
+
+            QGroupBox {
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+                border-radius: 6px;
+                margin-top: 12px;
+                font-weight: bold;
+                padding: 8px;
+            }
+
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                left: 10px;
+                padding: 0 5px;
+                color: """ + COLOR_CYBER_PINK + """;
+            }
+
+            QLineEdit, QTextEdit, QPlainTextEdit {
+                background-color: """ + COLOR_CYBER_CARD + """;
+                color: """ + COLOR_CYBER_CYAN + """;
+                border: 1px solid """ + COLOR_CYBER_BORDER + """;
+                border-radius: 4px;
+                padding: 4px 8px;
+            }
+
+            QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+            }
+
+            QComboBox, QSpinBox, QDoubleSpinBox {
+                background-color: """ + COLOR_CYBER_CARD + """;
+                color: """ + COLOR_CYBER_TEXT + """;
+                border: 1px solid """ + COLOR_CYBER_BORDER + """;
+                border-radius: 4px;
+                padding: 4px 8px;
+            }
+
+            QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+            }
+
+            QComboBox QAbstractItemView {
+                background-color: """ + COLOR_CYBER_CARD + """;
+                color: """ + COLOR_CYBER_TEXT + """;
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+                selection-background-color: """ + COLOR_CYBER_PINK + """;
+                selection-color: #ffffff;
+            }
+
+            QHeaderView::section {
+                background-color: """ + COLOR_CYBER_CARD + """;
+                color: """ + COLOR_CYBER_CYAN + """;
+                border: 1px solid """ + COLOR_CYBER_BORDER + """;
+                padding: 4px;
+                font-weight: bold;
+            }
+
+            QTreeView, QListView, QTableView {
+                background-color: """ + COLOR_CYBER_CARD + """;
+                color: """ + COLOR_CYBER_TEXT + """;
+                border: 1px solid """ + COLOR_CYBER_BORDER + """;
+                gridline-color: """ + COLOR_CYBER_BORDER + """;
+            }
+
+            QScrollBar:vertical {
+                background-color: """ + COLOR_CYBER_BG + """;
+                width: 12px;
+                margin: 0px;
+            }
+
+            QScrollBar::handle:vertical {
+                background-color: """ + COLOR_CYBER_BUTTON + """;
+                min-height: 20px;
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+                border-radius: 4px;
+            }
+
+            QScrollBar::handle:vertical:hover {
+                background-color: """ + COLOR_CYBER_PINK + """;
+            }
+
+            QScrollBar:horizontal {
+                background-color: """ + COLOR_CYBER_BG + """;
+                height: 12px;
+                margin: 0px;
+            }
+
+            QScrollBar::handle:horizontal {
+                background-color: """ + COLOR_CYBER_BUTTON + """;
+                min-width: 20px;
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+                border-radius: 4px;
+            }
+
+            QScrollBar::handle:horizontal:hover {
+                background-color: """ + COLOR_CYBER_PINK + """;
+            }
+
+            QCheckBox::indicator, QRadioButton::indicator {
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+                border-radius: 3px;
+                background-color: """ + COLOR_CYBER_CARD + """;
+                width: 14px;
+                height: 14px;
+            }
+
+            QCheckBox::indicator:checked, QRadioButton::indicator:checked {
+                background-color: """ + COLOR_CYBER_PINK + """;
+                border-color: """ + COLOR_CYBER_PINK + """;
+            }
+
+            QTabBar::pane {
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+                background-color: """ + COLOR_CYBER_BG + """;
+            }
+
+            QTabBar::tab {
+                background-color: """ + COLOR_CYBER_CARD + """;
+                color: """ + COLOR_CYBER_MUTED + """;
+                border: 1px solid """ + COLOR_CYBER_BORDER + """;
+                padding: 6px 16px;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+                margin-right: 2px;
+                font-weight: bold;
+            }
+
+            QTabBar::tab:selected {
+                background-color: """ + COLOR_CYBER_BG + """;
+                color: """ + COLOR_CYBER_CYAN + """;
+                border: 1px solid """ + COLOR_CYBER_CYAN + """;
+                border-bottom-color: """ + COLOR_CYBER_BG + """;
+            }
+
+            QTabBar::tab:hover {
+                background-color: """ + COLOR_CYBER_BUTTON_HOVER + """;
+                color: """ + COLOR_CYBER_PINK + """;
+            }
+        """
+
     _THEMES = {
         'Default': _THEME_DEFAULT,
         'Navy blue': _THEME_NAVY,
         'Hacker': _THEME_HACKER,
         'Sleek Dark': _THEME_SLEEK_DARK,
+        'Cyberpunk': _THEME_CYBERPUNK,
         }
 
     @staticmethod
