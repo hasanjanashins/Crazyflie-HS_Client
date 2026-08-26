@@ -214,7 +214,10 @@ class CommandTab(TabToolbox):
     def _all_params_updated(self):
         self._update_flight_commander(self._isConnected)
         if self._isConnected:
-            if self._helper.cf.param.toc and self._helper.cf.param.toc.get_element_by_complete_name("commander.enHighLevel"):
+            if (
+                self._helper.cf.param.toc
+                and self._helper.cf.param.toc.get_element_by_complete_name("commander.enHighLevel")
+            ):
                 self._helper.cf.param.set_value("commander.enHighLevel", "0")
 
     def _update_flight_commander(self, connected):
