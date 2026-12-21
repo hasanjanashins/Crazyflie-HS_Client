@@ -159,18 +159,15 @@ class CommandTab(TabToolbox):
             return False
         if hasattr(self._helper.mainUI, 'loaded_tab_toolboxes'):
             flight_tab = self._helper.mainUI.loaded_tab_toolboxes.get('Flight Control')
-            if flight_tab and flight_tab._is_armed():
-                return True
+            if flight_tab:
+                return flight_tab._is_armed()
         if not self._is_legacy_firmware():
-            if bool(self._supervisor_info_bitfield & 0x0002):
-                return True
+            return bool(self._supervisor_info_bitfield & 0x0002)
         try:
-            if bool(int(self._helper.cf.param.values.get('system.arm', 0))) or \
-               bool(int(self._helper.cf.param.values.get('motorPowerSet.enable', 0))):
-                return True
+            return bool(int(self._helper.cf.param.values.get('system.arm', 0))) or \
+                   bool(int(self._helper.cf.param.values.get('motorPowerSet.enable', 0)))
         except Exception:
-            pass
-        return True
+            return False
 
     def _connected(self, link_uri):
         self._isConnected = True
@@ -222,6 +219,15 @@ class CommandTab(TabToolbox):
             self.commanderBox.setEnabled(False)
             return
 
+        if not self._helper.cf.param.is_updated:
+            self.commanderBox.setEnabled(False)
+            return
+
+        if JoystickReader().available_devices():
+            self.commanderBox.setToolTip('Cannot use both a controller and Command Based Flight')
+            self.commanderBox.setEnabled(False)
+            return
+
         self.commanderBox.setEnabled(True)
 
     def _stop_idle_timer(self):
@@ -244,13 +250,6 @@ class CommandTab(TabToolbox):
         if not flight_tab:
             return
 
-        # Execute high-level commander action (position control / Skybrush)
-        try:
-            flight_tab._flight_command(action)
-        except Exception as e:
-            logger.warning("Could not execute high level command: %s", e)
-
-        # Execute low-level thrust & attitude command
         if action == CommanderAction.TAKE_OFF:
             flight_tab.takeoff_drone()
         elif action == CommanderAction.LAND:
@@ -379,4 +378,8 @@ class CommandTab(TabToolbox):
         QTimer.singleShot(int(duration * 1000), self._run_next_choreography_step)
 
     def _auto_disarm_after_landing(self):
-        logger.info("CommandTab: Landing completed.")
+        logger.info("CommandTab: Landing completed, auto-disarming drone.")
+        if hasattr(self._helper.mainUI, 'loaded_tab_toolboxes'):
+            flight_tab = self._helper.mainUI.loaded_tab_toolboxes.get('Flight Control')
+            if flight_tab:
+                flight_tab.disarm_drone()
