@@ -32,16 +32,17 @@ A tab specifically for Command Based Flight Control and Choreography Patterns.
 
 import logging
 from enum import Enum
-from PyQt6 import QtWidgets, QtCore
+from PyQt6 import QtCore
 from PyQt6.QtCore import pyqtSignal, QTimer
-from PyQt6.QtWidgets import (QGroupBox, QPushButton, QGridLayout, QVBoxLayout,
-                             QHBoxLayout, QLabel, QComboBox, QMessageBox)
+from PyQt6.QtWidgets import QGroupBox, QPushButton, QGridLayout, QVBoxLayout
+from PyQt6.QtWidgets import QLabel, QComboBox
 
 from cflib.crazyflie.log import LogConfig
 from hsclient.ui.tab_toolbox import TabToolbox
 from hsclient.utils.input import JoystickReader
 
 logger = logging.getLogger(__name__)
+
 
 class CommanderAction(Enum):
     TAKE_OFF = 1
@@ -54,12 +55,13 @@ class CommanderAction(Enum):
     DOWN = 8
     HOVER = 9
 
+
 class CommandTab(TabToolbox):
     _connected_signal = pyqtSignal(str)
     _disconnected_signal = pyqtSignal(str)
     _log_data_signal = pyqtSignal(int, object, object)
     _all_params_updated_signal = pyqtSignal()
-    
+
     def __init__(self, helper):
         super(CommandTab, self).__init__(helper, 'Command Flight')
         self._isConnected = False
@@ -77,53 +79,53 @@ class CommandTab(TabToolbox):
         # Programmatic UI Layout
         main_layout = QVBoxLayout()
         self.setLayout(main_layout)
-        
+
         self.commanderBox = QGroupBox("Command Based Flight Control")
         self.commanderBox.setEnabled(False)
         box_layout = QGridLayout()
         self.commanderBox.setLayout(box_layout)
-        
+
         self.commanderTakeOffButton = QPushButton("Take off")
         self.commanderHoverButton = QPushButton("Hover")
         self.commanderLandButton = QPushButton("Land")
-        
+
         self.commanderLeftButton = QPushButton("←")
         self.commanderRightButton = QPushButton("→")
         self.commanderForwardButton = QPushButton("↑")
         self.commanderBackButton = QPushButton("↓")
         self.commanderUpButton = QPushButton("Up")
         self.commanderDownButton = QPushButton("Down")
-        
+
         # Set max sizes for grid arrows
-        for btn in [self.commanderLeftButton, self.commanderRightButton, 
+        for btn in [self.commanderLeftButton, self.commanderRightButton,
                     self.commanderForwardButton, self.commanderBackButton]:
             btn.setMaximumSize(QtCore.QSize(40, 40))
-            
+
         # Directional Grid Layout
         arrow_layout = QGridLayout()
         arrow_layout.addWidget(self.commanderForwardButton, 0, 1)
         arrow_layout.addWidget(self.commanderLeftButton, 1, 0)
         arrow_layout.addWidget(self.commanderRightButton, 1, 2)
         arrow_layout.addWidget(self.commanderBackButton, 2, 1)
-        
+
         box_layout.addWidget(self.commanderTakeOffButton, 0, 0)
         box_layout.addWidget(self.commanderHoverButton, 1, 0)
         box_layout.addWidget(self.commanderLandButton, 2, 0)
         box_layout.addLayout(arrow_layout, 0, 1, 3, 1)
-        
+
         box_layout.addWidget(self.commanderUpButton, 3, 0)
         box_layout.addWidget(self.commanderDownButton, 3, 1)
-        
+
         # Choreography UI
         self.choreoLabel = QLabel("Choreography (pattern in air):")
         self.choreoCombo = QComboBox()
         self.choreoCombo.addItems(["Circle (O)", "Figure 8", "Letter S", "Letter A", "Number 3"])
         self.choreoStartButton = QPushButton("Start Pattern")
-        
+
         box_layout.addWidget(self.choreoLabel, 4, 0, 1, 2)
         box_layout.addWidget(self.choreoCombo, 5, 0, 1, 2)
         box_layout.addWidget(self.choreoStartButton, 6, 0, 1, 2)
-        
+
         main_layout.addWidget(self.commanderBox)
         main_layout.addStretch()
 
@@ -210,7 +212,8 @@ class CommandTab(TabToolbox):
     def _all_params_updated(self):
         self._update_flight_commander(self._isConnected)
         if self._isConnected:
-            if self._helper.cf.param.toc and self._helper.cf.param.toc.get_element_by_complete_name("commander.enHighLevel"):
+            if (self._helper.cf.param.toc and
+                    self._helper.cf.param.toc.get_element_by_complete_name("commander.enHighLevel")):
                 self._helper.cf.param.set_value("commander.enHighLevel", "0")
 
     def _update_flight_commander(self, connected):
@@ -291,14 +294,14 @@ class CommandTab(TabToolbox):
     def _start_choreography(self, pattern_name):
         current_z = self._helper.pose_logger.position[2]
         self._helper.cf.param.set_value('commander.enHighLevel', '1')
-        
+
         steps = []
         if current_z < 0.15:
             steps.append(('takeoff', (0.5, 1.5), 1.5))
             start_z = 0.5
         else:
             start_z = current_z
-            
+
         if pattern_name == "Circle (O)":
             import math
             R = 0.4
@@ -351,7 +354,7 @@ class CommandTab(TabToolbox):
             self.choreoStartButton.setText("Start Pattern")
             self.choreoCombo.setEnabled(True)
             return
-            
+
         if self._choreography_idx >= len(self._choreography_steps):
             self._choreography_running = False
             self.choreoStartButton.setText("Start Pattern")
@@ -361,10 +364,10 @@ class CommandTab(TabToolbox):
                 if flight_tab:
                     flight_tab.disarm_drone()
             return
-            
+
         action, args, duration = self._choreography_steps[self._choreography_idx]
         self._choreography_idx += 1
-        
+
         if action == 'takeoff':
             height, duration_val = args
             self._helper.cf.high_level_commander.takeoff(height, duration_val)
@@ -374,7 +377,7 @@ class CommandTab(TabToolbox):
         elif action == 'land':
             height, duration_val = args
             self._helper.cf.high_level_commander.land(height, duration_val)
-            
+
         QTimer.singleShot(int(duration * 1000), self._run_next_choreography_step)
 
     def _auto_disarm_after_landing(self):

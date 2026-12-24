@@ -247,9 +247,12 @@ class FlightTab(TabToolbox, flight_tab_class):
         self._helper.cf.param.add_update_callback(group="imu_sensors", cb=self._set_available_sensors)
 
         self._helper.cf.param.all_updated.add_callback(self._all_params_updated)
-        self._helper.cf.param.add_update_callback(group="system", name="arm", cb=self._system_arm_param_updated)
-        self._helper.cf.param.add_update_callback(group="system", name="forceArm", cb=self._system_arm_param_updated)
-        self._helper.cf.param.add_update_callback(group="motorPowerSet", name="enable", cb=self._system_arm_param_updated)
+        self._helper.cf.param.add_update_callback(
+            group="system", name="arm", cb=self._system_arm_param_updated)
+        self._helper.cf.param.add_update_callback(
+            group="system", name="forceArm", cb=self._system_arm_param_updated)
+        self._helper.cf.param.add_update_callback(
+            group="motorPowerSet", name="enable", cb=self._system_arm_param_updated)
 
         self.logAltHold = None
 
@@ -489,7 +492,7 @@ class FlightTab(TabToolbox, flight_tab_class):
             else:
                 self.armButton.setStyleSheet("")
                 self.armButton.setEnabled(False)
-            
+
             # For our armDisarmButton, we allow arming whenever connected
             self.armDisarmButton.setEnabled(True)
             self.armDisarmButton.setStyleSheet("background-color: lightgreen")
@@ -872,7 +875,8 @@ class FlightTab(TabToolbox, flight_tab_class):
         self._populate_assisted_mode_dropdown()
         self._update_flight_commander(True)
         self._update_supervisor_and_arming(True)
-        if self._helper.cf.param.toc and self._helper.cf.param.toc.get_element_by_complete_name("commander.enHighLevel"):
+        if (self._helper.cf.param.toc and
+                self._helper.cf.param.toc.get_element_by_complete_name("commander.enHighLevel")):
             self._helper.cf.param.set_value("commander.enHighLevel", "0")
 
     def _populate_assisted_mode_dropdown(self):
@@ -1005,7 +1009,8 @@ class FlightTab(TabToolbox, flight_tab_class):
                     val = 0
                     if 'motorPowerSet.enable' in self._helper.cf.param.values:
                         val = self._helper.cf.param.values['motorPowerSet.enable']
-                    elif 'motorPowerSet' in self._helper.cf.param.values and 'enable' in self._helper.cf.param.values['motorPowerSet']:
+                    elif ('motorPowerSet' in self._helper.cf.param.values and
+                          'enable' in self._helper.cf.param.values['motorPowerSet']):
                         val = self._helper.cf.param.values['motorPowerSet']['enable']
                     is_override_enabled = (str(val) == '1')
 
@@ -1017,9 +1022,10 @@ class FlightTab(TabToolbox, flight_tab_class):
                             full_name = f"motorPowerSet.{m}"
                             if full_name in self._helper.cf.param.values:
                                 curr_val = self._helper.cf.param.values[full_name]
-                            elif 'motorPowerSet' in self._helper.cf.param.values and m in self._helper.cf.param.values['motorPowerSet']:
+                            elif ('motorPowerSet' in self._helper.cf.param.values and
+                                  m in self._helper.cf.param.values['motorPowerSet']):
                                 curr_val = self._helper.cf.param.values['motorPowerSet'][m]
-                            
+
                             if str(curr_val) != thrust_str:
                                 self._helper.cf.param.set_value(f"motorPowerSet.{m}", thrust_str)
 
@@ -1106,12 +1112,12 @@ class FlightTab(TabToolbox, flight_tab_class):
         logger.info("HS_Client: Land drone triggered, target thrust set to %s", self._target_thrust)
 
     def move_up(self):
-        self._target_thrust = min(60000, self._target_thrust + 3276) # +5% of max thrust (3276)
+        self._target_thrust = min(60000, self._target_thrust + 3276)  # +5% of max thrust (3276)
         self._manual_thrust_val = self._target_thrust
         logger.info("HS_Client: Move up triggered, target thrust set to %s", self._target_thrust)
 
     def move_down(self):
-        self._target_thrust = max(15000, self._target_thrust - 3276) # -5% of max thrust (3276)
+        self._target_thrust = max(15000, self._target_thrust - 3276)  # -5% of max thrust (3276)
         self._manual_thrust_val = self._target_thrust
         logger.info("HS_Client: Move down triggered, target thrust set to %s", self._target_thrust)
 

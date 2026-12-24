@@ -110,7 +110,9 @@ class ConsoleTab(TabToolbox, console_tab_class):
 
         self._motorSequenceButton = QtWidgets.QPushButton("Motor sequence test")
         self._motorSequenceButton.setEnabled(False)  # Disabled until connected
-        self._motorSequenceButton.setToolTip("Test motors 1 to 4 sequentially for the given duration.\nWARNING: Remove propellers or secure drone first!")
+        self._motorSequenceButton.setToolTip(
+            "Test motors 1 to 4 sequentially for the given duration.\n"
+            "WARNING: Remove propellers or secure drone first!")
         self._motorSequenceButton.clicked.connect(self._toggle_motor_sequence)
 
         duration_layout = QtWidgets.QHBoxLayout()
@@ -183,7 +185,9 @@ class ConsoleTab(TabToolbox, console_tab_class):
 
         self._manualStartButton = QtWidgets.QPushButton("Start manual test")
         self._manualStartButton.setEnabled(False)
-        self._manualStartButton.setToolTip("Manually spin selected motor(s) at the set speed.\nWARNING: Remove propellers or secure drone first!")
+        self._manualStartButton.setToolTip(
+            "Manually spin selected motor(s) at the set speed.\n"
+            "WARNING: Remove propellers or secure drone first!")
         self._manualStartButton.clicked.connect(self._toggle_manual_motor)
 
         manual_layout.addWidget(QtWidgets.QLabel("Select Motor:"))
@@ -343,7 +347,9 @@ class ConsoleTab(TabToolbox, console_tab_class):
         if self._manualUseDuration.isChecked():
             self._manual_time_remaining = self._manualDurationSpin.value()
             self._manualStartButton.setText(f"Stop manual test ({self._manual_time_remaining:.1f}s)")
-            self.printText(f"\n>>> Starting Manual Motor Test: {motor_name} at {speed_pct}% for {self._manual_time_remaining}s <<<\n")
+            self.printText(
+                f"\n>>> Starting Manual Motor Test: {motor_name} at {speed_pct}% "
+                f"for {self._manual_time_remaining}s <<<\n")
             self._manual_timer.start(100)
         else:
             self._manualStartButton.setText("Stop manual test")
@@ -415,7 +421,7 @@ class ConsoleTab(TabToolbox, console_tab_class):
                 self._helper.cf.param.set_value("motorPowerSet.m3", "0")
                 self._helper.cf.param.set_value("motorPowerSet.m4", "0")
                 self._helper.cf.param.set_value("motorPowerSet.enable", "0")
-            except Exception as e:
+            except Exception:
                 pass  # ignore errors on cleanup if connection was lost
 
         if self._isConnected:
